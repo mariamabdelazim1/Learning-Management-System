@@ -188,7 +188,7 @@ namespace eLearning.Infrastructure.Migrations
                 {
                     b.HasBaseType("eLearning.Domain.Entities.User");
 
-                    b.Property<int>("LeaderboardId")
+                    b.Property<int?>("LeaderboardId")
                         .HasColumnType("int");
 
                     b.Property<int>("Level")
@@ -260,8 +260,7 @@ namespace eLearning.Infrastructure.Migrations
                     b.HasOne("eLearning.Domain.Entities.Leaderboard", "Leaderboard")
                         .WithMany("Students")
                         .HasForeignKey("LeaderboardId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Leaderboard");
                 });

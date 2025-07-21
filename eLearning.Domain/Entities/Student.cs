@@ -11,9 +11,9 @@ namespace eLearning.Domain.Entities
         public int Level { get; set; }
 
         // Foreign key to Leaderboard
-        public int LeaderboardId { get; set; }
+        public int? LeaderboardId { get; set; }
 
         // Navigation property to the related Leaderboard
-        public virtual Leaderboard Leaderboard { get; set; }
+        public virtual Leaderboard? Leaderboard { get; set; }
     }
 }
