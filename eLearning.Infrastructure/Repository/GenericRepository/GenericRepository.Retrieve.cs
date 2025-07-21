@@ -119,6 +119,11 @@ namespace eLearning.Infrastructure.Repository.GenericRepository
             // Execute the query and return the entity with the specified ID
             return await query.FirstOrDefaultAsync(e => EF.Property<int>(e, "Id") == id);
         }
+        public IQueryable<T> Query()
+        {
+            return _dbSet.AsQueryable();
+        }
+
 
     }
 }

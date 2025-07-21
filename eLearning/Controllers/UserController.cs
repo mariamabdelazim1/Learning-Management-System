@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using eLearning.Domain.Interfaces.UnitOfWorkInterfaces;
 using eLearning.Application.Services;
 using eLearning.Application.Contracts;
+using Microsoft.AspNetCore.Authorization;
 
 namespace eLearning.API.Controllers
 {
@@ -15,11 +16,13 @@ namespace eLearning.API.Controllers
     {
         private readonly ILoginService _loginService;
         private readonly ISignUpService _signUpService;
+        private readonly IGetUsersService _getUsersService;
 
-        public UserController(ILoginService loginService, ISignUpService signUpService)
+        public UserController(ILoginService loginService, ISignUpService signUpService, IGetUsersService getUsers)
         {
             _loginService = loginService;
             _signUpService = signUpService;
+            _getUsersService = getUsers;
         }
 
         [HttpPost("login")]
@@ -35,5 +38,20 @@ namespace eLearning.API.Controllers
             // Delegate the sign-up logic to the SignUpService
             return await _signUpService.SignUpAsync(request);
         }
+
+        [HttpGet("getTeachers")]
+        [Authorize(Policy = "AdminPolicy")] // Only allow Admins
+        public async Task<IActionResult> GetTeachers()
+        {
+
+            return await _getUsersService.GetTeachers();
+        }
+        [HttpGet("getTeacher/{username}")]
+        [Authorize(Policy = "AdminPolicy")] // Only allow Admins
+        public async Task<IActionResult> GetTeacherByUsername( string username)
+        {
+            return await _getUsersService.GetTeacherByUsername(username);
+        }
+
     }
 }

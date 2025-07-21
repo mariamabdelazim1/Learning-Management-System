@@ -10,5 +10,7 @@ namespace eLearning.Domain.Interfaces.GenericRepositoryInterfaces
         Task<IEnumerable<T>> GetAllAsync(Expression<Func<T, bool>> filter = null!, Func<IQueryable<T>, IOrderedQueryable<T>> orderBy = null!, Func<IQueryable<T>, Microsoft.EntityFrameworkCore.Query.IIncludableQueryable<T, object>> include = null!, bool disabledTracking = true, bool isActive = true, bool isDeleted = false);
         T GetById(int id);
         Task<T?> GetByIdAsync(int id, Expression<Func<T, object>>[] includes = null!);
+        IQueryable<T> Query();
+
     }
 }

@@ -16,9 +16,9 @@ namespace eLearning.Application.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly PasswordHasher<User> _passwordHasher;
-        private readonly AuthService _authService;
+        private readonly IAuthService _authService;
 
-        public LoginService(IUnitOfWork unitOfWork, AuthService authService)
+        public LoginService(IUnitOfWork unitOfWork, IAuthService authService)
         {
             _unitOfWork = unitOfWork;
             _passwordHasher = new PasswordHasher<User>();

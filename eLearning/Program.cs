@@ -65,11 +65,11 @@ builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddRoleBasedAuthorization();
 
 // Register application services 
-builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<IAuthService,AuthService>();
 builder.Services.AddScoped<ILoginService,LoginService>();
-builder.Services.AddScoped<ISignUpService, SignUpService>();  // Register the SignUpService interface and implementation
+builder.Services.AddScoped<ISignUpService, SignUpService>();  
 builder.Services.AddScoped<IDeleteUserService, DeleteUserService>();
-
+builder.Services.AddScoped<IGetUsersService, GetUsersService>();
 
 var app = builder.Build();
 
