@@ -16,12 +16,46 @@ builder.Services.AddControllers()
 
 // Add Swagger/OpenAPI support
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+    {
+        Title = "eLearning.API",
+        Version = "v1"
+    });
+
+    // ? Enable JWT in Swagger UI
+    options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
+        Scheme = "Bearer",
+        BearerFormat = "JWT",
+        In = Microsoft.OpenApi.Models.ParameterLocation.Header,
+        Description = "Enter 'Bearer' followed by your valid token.\nExample: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+    });
+
+    options.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+    {
+        {
+            new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+            {
+                Reference = new Microsoft.OpenApi.Models.OpenApiReference
+                {
+                    Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
+                    Id = "Bearer"
+                }
+            },
+            Array.Empty<string>()
+        }
+    });
+});
+
 
 // Register infrastructure services 
 builder.Services.AddInfrastructure(builder.Configuration);
 
-builder.Services.AddScoped<AuthService>();
+
 
 
 // Add JWT Authentication for securing APIs
@@ -30,9 +64,12 @@ builder.Services.AddJwtAuthentication(builder.Configuration);
 // Add role-based authorization if needed
 builder.Services.AddRoleBasedAuthorization();
 
-// Register application services (LoginService, SignUpService)
+// Register application services 
+builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<ILoginService,LoginService>();
 builder.Services.AddScoped<ISignUpService, SignUpService>();  // Register the SignUpService interface and implementation
+builder.Services.AddScoped<IDeleteUserService, DeleteUserService>();
+
 
 var app = builder.Build();
 

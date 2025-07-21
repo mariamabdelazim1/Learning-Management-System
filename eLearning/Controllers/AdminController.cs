@@ -15,9 +15,9 @@ namespace eLearning.API.Controllers
             _deleteUserService = deleteUserService;
         }
 
-        [HttpDelete("deleteUser/[username]")]
+        [HttpDelete("deleteUser")]
         [Authorize(Policy = "AdminPolicy")] // Only allow Admins
-        public async Task<IActionResult> Login([FromBody] DeleteUserRequest request)
+        public async Task<IActionResult> DeleteUser([FromBody] DeleteUserRequest request)
         {
             
             return await _deleteUserService.DeleteUser(request);
