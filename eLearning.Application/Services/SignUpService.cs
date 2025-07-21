@@ -1,6 +1,7 @@
 ﻿using eLearning.Application.Contracts;
 using eLearning.Application.DTOs.Requests;
 using eLearning.Domain.Entities;
+using eLearning.Domain.Enums;
 using eLearning.Domain.Interfaces.UnitOfWorkInterfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -27,30 +28,31 @@ namespace eLearning.Application.Services
         {
             var userRepository = _unitOfWork.GetRepository<User>();
 
-            // Check if user already exists
             var existingUser = await userRepository.GetAsync(u => u.Username == request.Username);
             if (existingUser != null)
                 return new ConflictObjectResult("Username is already taken.");
 
-            // Create a new user object
-            var user = new User
+            User user = request.Role switch
             {
-                Username = request.Username,
-                FirstName = request.FirstName,
-                LastName = request.LastName,
-                Email = request.Email,
-                PhoneNo = request.PhoneNo,
-                Role = request.Role 
+                UserRole.Admin => new Admin(),
+                UserRole.Teacher => new Teacher(),
+                UserRole.Student => new Student(),
+                _ => new User()
             };
 
-            // Hash the password before saving it
+            user.FirstName = request.FirstName;
+            user.LastName = request.LastName;
+            user.Username = request.Username;
+            user.Email = request.Email;
+            user.PhoneNo = request.PhoneNo;
+            user.Role = request.Role;
             user.Password = _passwordHasher.HashPassword(user, request.Password);
 
-            // Add the user to the repository
             await userRepository.AddAsync(user);
             await _unitOfWork.SaveAsync();
 
             return new OkObjectResult("User registered successfully!");
         }
+
     }
 }

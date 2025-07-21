@@ -32,10 +32,12 @@ namespace eLearning.Infrastructure.Persistence
 
             // One-to-many relationship between Leaderboard and Student (User)
             modelBuilder.Entity<Leaderboard>()
-                .HasMany(l => l.Students)  // One leaderboard can have many students
-                .WithOne(s => s.Leaderboard)  // Each student has one leaderboard
-                .HasForeignKey(s => s.LeaderboardId)  // LeaderboardId in Student table acts as the foreign key
-                .OnDelete(DeleteBehavior.Cascade);  // Cascading delete if Leaderboard is deleted
+            .HasMany(l => l.Students)
+            .WithOne(s => s.Leaderboard)
+            .HasForeignKey(s => s.LeaderboardId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
 
         }
     }
