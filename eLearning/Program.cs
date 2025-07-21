@@ -3,8 +3,8 @@ using eLearning.Infrastructure.Extensions;
 using eLearning.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using eLearning.Application.Services;
-using eLearning.Application.Contracts;
 using System.Text.Json.Serialization;
+using eLearning.Application.Contracts;
 
 var builder = WebApplication.CreateBuilder(args);
 

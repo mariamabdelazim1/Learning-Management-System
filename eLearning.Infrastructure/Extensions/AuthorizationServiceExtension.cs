@@ -13,9 +13,9 @@ namespace eLearning.Infrastructure.Extensions
         {
             services.AddAuthorization(options =>
             {
-                options.AddPolicy("AdminPolicy", policy => policy.RequireRole("admin"));
-                options.AddPolicy("TeacherPolicy", policy => policy.RequireRole("teacher"));
-                options.AddPolicy("StudentPolicy", policy => policy.RequireRole("student"));
+                options.AddPolicy("AdminPolicy", policy => policy.RequireRole("Admin"));
+                options.AddPolicy("TeacherPolicy", policy => policy.RequireRole("Teacher"));
+                options.AddPolicy("StudentPolicy", policy => policy.RequireRole("Student"));
             });
 
             return services;
