@@ -12,6 +12,9 @@ namespace eLearning.Application.Contracts
     {
         Task<IActionResult> GetTeachers();
         Task<IActionResult> GetTeacherByUsername(string username);
+        Task<IActionResult> GetAdmins();
+
+        Task<IActionResult> GetAdminByUsername(string username);
 
     }
 }
