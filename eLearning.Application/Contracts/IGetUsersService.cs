@@ -1,4 +1,5 @@
 ﻿using eLearning.Application.DTOs.Requests;
+using eLearning.Application.DTOs.Responses;
 using Microsoft.AspNetCore.Mvc;
 using System;
 using System.Collections.Generic;
@@ -13,8 +14,9 @@ namespace eLearning.Application.Contracts
         Task<IActionResult> GetTeachers();
         Task<IActionResult> GetTeacherByUsername(string username);
         Task<IActionResult> GetAdmins();
-
         Task<IActionResult> GetAdminByUsername(string username);
+        Task<IActionResult> GetUserDetails();
+        Task<IActionResult> GetStudentByUsername(string username);
 
     }
 }

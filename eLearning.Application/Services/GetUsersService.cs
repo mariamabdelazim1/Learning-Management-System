@@ -10,6 +10,10 @@ using eLearning.Domain.Entities;
 using eLearning.Domain.Interfaces.UnitOfWorkInterfaces;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http;
+using System.Collections;
+using eLearning.Domain.Enums;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 
 namespace eLearning.Application.Services
@@ -17,9 +21,13 @@ namespace eLearning.Application.Services
     public class GetUsersService :IGetUsersService
     {
         private readonly IUnitOfWork _unitOfWork;
-        public GetUsersService(IUnitOfWork unitOfWork )
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IAuthService _authService;
+        public GetUsersService(IUnitOfWork unitOfWork , IHttpContextAccessor httpContextAccessor,IAuthService authService)
         {
             _unitOfWork = unitOfWork;
+            _httpContextAccessor = httpContextAccessor; 
+            _authService = authService;
         }
         public async Task<IActionResult> GetTeachers()
         {
@@ -120,6 +128,72 @@ namespace eLearning.Application.Services
 
             return new OkObjectResult(dto);
         }
+
+
+        public async Task<IActionResult> GetStudentByUsername(string username)
+        {
+            var userRepository = _unitOfWork.GetRepository<User>();
+
+            var admin = await userRepository.Query()
+                .OfType<Student>()
+                .FirstOrDefaultAsync(t => t.Username == username);
+
+            if (admin == null)
+                return new NotFoundObjectResult($"Student with username '{username}' not found.");
+
+            var dto = new GetTeacherResponse
+            {
+                UserId = admin.UserId,
+                Username = admin.Username,
+                Email = admin.Email,
+                PhoneNo = admin.PhoneNo,
+                FirstName = admin.FirstName,
+                LastName = admin.LastName,
+                Role = admin.Role,
+                CreatedAt = admin.CreatedAt,
+                UpdatedAt = admin.UpdatedAt
+            };
+
+            return new OkObjectResult(dto);
+        }
+        public async Task<IActionResult> GetUserDetails()
+        {
+            
+            var authorizationHeader = _httpContextAccessor.HttpContext.Request.Headers["Authorization"].ToString();
+
+            var token = _authService.ExtractToken();
+            if (token == null)
+            {
+                return new UnauthorizedObjectResult("Authorization token is missing or malformed.");
+            }
+
+            var username = _authService.ExtractUsernameFromToken(token);
+            var role = _authService.ExtractRoleFromToken(token);
+            IActionResult dto;
+            if (role == UserRole.Admin.ToString())
+            {
+                 dto = await GetAdminByUsername(username);
+            }
+            else if (role == UserRole.Teacher.ToString())
+            {
+                 dto = await GetTeacherByUsername(username);
+            }
+            else
+            {
+                 dto = await GetStudentByUsername(username);
+            }
+            if (dto == null)
+            {
+                return new NotFoundObjectResult($"Admin with username '{username}' not found.");
+            }
+
+            return new OkObjectResult(dto);
+
+            
+        }
+
+        
+       
 
 
     }

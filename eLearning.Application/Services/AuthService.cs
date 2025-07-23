@@ -10,6 +10,8 @@ using Microsoft.IdentityModel.Tokens;     // For SymmetricSecurityKey, SigningCr
 using System.IdentityModel.Tokens.Jwt;    // For JwtSecurityToken, JwtSecurityTokenHandler
 using eLearning.Domain.Entities;
 using eLearning.Application.Contracts;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 
 
 
@@ -18,12 +20,14 @@ namespace eLearning.Application.Services
     public class AuthService : IAuthService
     {
         private readonly IConfiguration _config;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
 
-
-        public AuthService(IConfiguration config)
+        public AuthService(IConfiguration config, IHttpContextAccessor httpContextAccessor)
         {
             _config = config;
+            _httpContextAccessor = httpContextAccessor;
+
         }
 
         public string GenerateToken(User user)
@@ -50,6 +54,67 @@ namespace eLearning.Application.Services
             );
 
             return new JwtSecurityTokenHandler().WriteToken(token);
+        }
+
+        public string ExtractToken()
+        {
+            var authorizationHeader = _httpContextAccessor.HttpContext.Request.Headers["Authorization"].ToString();
+
+            // Check if the header is in the correct format (Bearer token)
+            if (string.IsNullOrEmpty(authorizationHeader) || !authorizationHeader.StartsWith("Bearer "))
+            {
+                return null;
+            }
+
+            // Extract the token part (remove "Bearer " prefix)
+            var token = authorizationHeader.Substring("Bearer ".Length).Trim();
+            return token;
+        }
+        public string ExtractUsernameFromToken(string token)
+        {
+            // Initialize the JwtSecurityTokenHandler to validate and parse the token
+            var handler = new JwtSecurityTokenHandler();
+            var jsonToken = handler.ReadToken(token) as JwtSecurityToken;
+
+            // Ensure the token is valid and contains the claims
+            if (jsonToken == null)
+            {
+                throw new UnauthorizedAccessException("Invalid token.");
+            }
+
+            // Extract the username claim from the token
+            var username = jsonToken?.Claims
+                .FirstOrDefault(c => c.Type == ClaimTypes.Name)?.Value;
+
+            if (string.IsNullOrEmpty(username))
+            {
+                throw new UnauthorizedAccessException("Username not found in token.");
+            }
+
+            return username;
+        }
+        public string ExtractRoleFromToken(string token) {
+            // Initialize the JwtSecurityTokenHandler to validate and parse the token
+            var handler = new JwtSecurityTokenHandler();
+            var jsonToken = handler.ReadToken(token) as JwtSecurityToken;
+
+            // Ensure the token is valid and contains the claims
+            if (jsonToken == null)
+            {
+                throw new UnauthorizedAccessException("Invalid token.");
+            }
+
+            // Extract the username claim from the token
+            var role = jsonToken?.Claims
+                .FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value;
+
+            if (string.IsNullOrEmpty(role))
+            {
+                throw new UnauthorizedAccessException("Username not found in token.");
+            }
+
+            return role;
+
         }
     }
 }

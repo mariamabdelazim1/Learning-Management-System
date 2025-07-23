@@ -6,6 +6,7 @@ using eLearning.Domain.Interfaces.UnitOfWorkInterfaces;
 using eLearning.Application.Services;
 using eLearning.Application.Contracts;
 using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace eLearning.API.Controllers
 {
@@ -39,7 +40,14 @@ namespace eLearning.API.Controllers
             return await _signUpService.SignUpAsync(request);
         }
 
-        
+        [Authorize]
+        [HttpGet("getUserDetail")]
+        public async Task<IActionResult> GetUserDetails()
+        {
+            // Delegate the sign-up logic to the SignUpService
+            return await _getUsersService.GetUserDetails();
+        }
+
 
     }
 }

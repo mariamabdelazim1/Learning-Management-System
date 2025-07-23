@@ -18,6 +18,7 @@ namespace eLearning.API.Controllers
             _getUsersService = getUsers;
         }
 
+        [Authorize]
         [HttpDelete("deleteUser")]
         [Authorize(Policy = "AdminPolicy")] // Only allow Admins
         public async Task<IActionResult> DeleteUser([FromBody] DeleteUserRequest request)
@@ -26,6 +27,7 @@ namespace eLearning.API.Controllers
             return await _deleteUserService.DeleteUser(request);
         }
 
+        [Authorize]
         [HttpGet("getTeachers")]
         [Authorize(Policy = "AdminPolicy")] // Only allow Admins
         public async Task<IActionResult> GetTeachers()
@@ -33,6 +35,8 @@ namespace eLearning.API.Controllers
 
             return await _getUsersService.GetTeachers();
         }
+
+        [Authorize]
         [HttpGet("getTeacher/{username}")]
         [Authorize(Policy = "AdminPolicy")] // Only allow Admins
         public async Task<IActionResult> GetTeacherByUsername(string username)
@@ -40,6 +44,7 @@ namespace eLearning.API.Controllers
             return await _getUsersService.GetTeacherByUsername(username);
         }
 
+        [Authorize]
         [HttpGet("getAdmins")]
         [Authorize(Policy = "AdminPolicy")] // Only allow Admins
         public async Task<IActionResult> GetAdmins()
@@ -47,6 +52,8 @@ namespace eLearning.API.Controllers
 
             return await _getUsersService.GetAdmins();
         }
+
+        [Authorize]
         [HttpGet("getAdmin/{username}")]
         [Authorize(Policy = "AdminPolicy")] // Only allow Admins
         public async Task<IActionResult> GetAdminByUsername(string username)
