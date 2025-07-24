@@ -18,12 +18,14 @@ namespace eLearning.API.Controllers
         private readonly ILoginService _loginService;
         private readonly ISignUpService _signUpService;
         private readonly IGetUsersService _getUsersService;
+        private readonly IUpdateUserService _updateUserService;
 
-        public UserController(ILoginService loginService, ISignUpService signUpService, IGetUsersService getUsers)
+        public UserController(ILoginService loginService, ISignUpService signUpService, IGetUsersService getUsers, IUpdateUserService updateUserService)
         {
             _loginService = loginService;
             _signUpService = signUpService;
             _getUsersService = getUsers;
+            _updateUserService = updateUserService;
         }
 
         [HttpPost("login")]
@@ -48,6 +50,14 @@ namespace eLearning.API.Controllers
             return await _getUsersService.GetUserDetails();
         }
 
+        [Authorize]
+        [HttpPut("updateUser")]
+        public async Task<IActionResult> UpdateUserDetails(UpdateRequest request)
+        {
+            return await _updateUserService.updateUserDetails(request);
+        }
+
+     
 
     }
 }

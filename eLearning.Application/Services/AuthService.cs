@@ -110,7 +110,7 @@ namespace eLearning.Application.Services
 
             if (string.IsNullOrEmpty(role))
             {
-                throw new UnauthorizedAccessException("Username not found in token.");
+                throw new UnauthorizedAccessException("role not found in token.");
             }
 
             return role;
