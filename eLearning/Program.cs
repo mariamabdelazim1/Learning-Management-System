@@ -71,6 +71,7 @@ builder.Services.AddScoped<ISignUpService, SignUpService>();
 builder.Services.AddScoped<IDeleteUserService, DeleteUserService>();
 builder.Services.AddScoped<IGetUsersService, GetUsersService>();
 builder.Services.AddScoped<IUpdateUserService, UpdateUserService>();
+builder.Services.AddScoped<IUpdatePasswordService, UpdatePasswordService>();
 builder.Services.AddHttpContextAccessor();  
 
 var app = builder.Build();
