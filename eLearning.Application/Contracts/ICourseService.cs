@@ -11,5 +11,8 @@ namespace eLearning.Application.Contracts
     public interface ICourseService
     {
         Task<IActionResult> CreateCourse(CreateCourseRequest request);
+        Task<IActionResult> GetCourses();
+
+        Task<IActionResult> GetCourseByName(string courseName);
     }
 }

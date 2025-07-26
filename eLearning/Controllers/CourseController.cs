@@ -25,5 +25,19 @@ namespace eLearning.API.Controllers
             // Delegate the login logic to the LoginService
             return await _courseService.CreateCourse(request);
         }
+
+        [HttpGet("getCourses")]
+        public async Task<IActionResult> getCourses()
+        {
+            // Delegate the login logic to the LoginService
+            return await _courseService.GetCourses();
+        }
+
+        [Authorize]
+        [HttpGet("getCourse/{courseName}")]
+        public async Task<IActionResult> GetCourseByName(string courseName)
+        {
+            return await _courseService.GetCourseByName(courseName);
+        }
     }
 }
