@@ -9,6 +9,7 @@ using eLearning.Application.DTOs.Responses;
 using eLearning.Domain.Entities;
 using eLearning.Domain.Enums;
 using eLearning.Domain.Interfaces.UnitOfWorkInterfaces;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,9 +18,13 @@ namespace eLearning.Application.Services
     public class CourseService : ICourseService
     {
         private readonly IUnitOfWork _unitOfWork;
-        public CourseService(IUnitOfWork unitOfWork)
+        private readonly IAuthService _authService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        public CourseService(IUnitOfWork unitOfWork,IAuthService authService,IHttpContextAccessor httpContextAccessor)
         {
             _unitOfWork = unitOfWork;
+            _authService = authService;
+            _httpContextAccessor = httpContextAccessor;
         }
         public async Task<IActionResult> CreateCourse(CreateCourseRequest request)
         {
@@ -33,19 +38,23 @@ namespace eLearning.Application.Services
 
             // Optional: Check if user is a teacher
             if (user.Role != UserRole.Teacher)
-                return new BadRequestObjectResult("Only users with the 'Teacher' role can be assigned to a  course.");
+                return new BadRequestObjectResult("Only users with the 'Teacher' role can be assigned to a course.");
 
             // Check for duplicate course name
             var existingCourse = await courseRepository.GetAsync(u => u.CourseName == request.CourseName);
             if (existingCourse != null)
                 return new ConflictObjectResult("Course name is already taken.");
 
+            // Ensure UserId is not null before assigning
+            if (!request.UserId.HasValue)
+                return new BadRequestObjectResult("UserId cannot be null.");
+
             // Create course
             var course = new Course
             {
                 CourseName = request.CourseName,
                 RelatedDepartment = request.RelatedDepartment,
-                UserId = request.UserId
+                UserId = request.UserId.Value // Ensure UserId is not null before assigning
             };
 
             await courseRepository.AddAsync(course);
@@ -53,6 +62,7 @@ namespace eLearning.Application.Services
 
             return new OkObjectResult("Course registered successfully!");
         }
+
 
         public async Task<IActionResult> GetCourses()
         {
@@ -96,6 +106,46 @@ namespace eLearning.Application.Services
 
             return new OkObjectResult(dto);
         }
+
+        public async Task<IActionResult> UpdateCourse(UpdateCourseRequest request)
+        {
+            var courseRepository = _unitOfWork.GetRepository<Course>();
+            var userRepository = _unitOfWork.GetRepository<User>();  // User repository to check the UserId
+
+            // Fetch the course by CourseId 
+            var course = await courseRepository.Query()
+                .FirstOrDefaultAsync(t => t.CourseId == request.CourseId);  
+
+            if (course == null) return new NotFoundObjectResult("Course not found.");
+
+            // Validate if UserId is provided and exists
+            if (request.UserId.HasValue)  // Check if UserId is not null
+            {
+                var user = await userRepository.GetAsync(u => u.UserId == request.UserId.Value);  // Access the Value property
+
+                if (user == null)
+                    return new NotFoundObjectResult($"User with UserId {request.UserId.Value} not found.");
+
+                // Ensure that the user is a teacher
+                if (user.Role != UserRole.Teacher)
+                    return new BadRequestObjectResult("User must have 'Teacher' role to be assigned to a course.");
+
+                course.UserId = request.UserId.Value;  // Assign the non-nullable UserId value
+            }
+
+            // Update the course details
+            if (!string.IsNullOrEmpty(request.CourseName))
+                course.CourseName = request.CourseName;
+
+            if (!string.IsNullOrEmpty(request.RelatedDepartment))
+                course.RelatedDepartment = request.RelatedDepartment;
+
+            // Save changes to the database
+            await _unitOfWork.SaveAsync();
+            return new OkObjectResult("Course details updated successfully!");
+        }
+
+
 
     }
 }

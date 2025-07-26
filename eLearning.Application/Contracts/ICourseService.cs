@@ -14,5 +14,6 @@ namespace eLearning.Application.Contracts
         Task<IActionResult> GetCourses();
 
         Task<IActionResult> GetCourseByName(string courseName);
+        Task<IActionResult> UpdateCourse(UpdateCourseRequest request);
     }
 }

@@ -39,5 +39,13 @@ namespace eLearning.API.Controllers
         {
             return await _courseService.GetCourseByName(courseName);
         }
+
+        [Authorize]
+        [HttpPut("updateCourse")]
+        [Authorize(Policy = "AdminPolicy")] // Only allow Admins
+        public async Task<IActionResult> UpdateCourse(UpdateCourseRequest request)
+        {
+            return await _courseService.UpdateCourse(request);
+        }
     }
 }
