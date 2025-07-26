@@ -1,0 +1,29 @@
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using eLearning.Application.DTOs.Requests;
+using eLearning.Application.Services;
+using eLearning.Application.Contracts;
+namespace eLearning.API.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    public class CourseController : ControllerBase
+    {
+        private readonly ICourseService _courseService;
+
+        public CourseController(ICourseService courseService)
+        {
+            _courseService = courseService;
+        }
+        
+        [Authorize]
+        [HttpPost("createCourse")]
+        [Authorize(Policy = "AdminPolicy")] // Only allow Admins
+        public async Task<IActionResult> createCourse([FromBody] CreateCourseRequest request)
+        {
+            // Delegate the login logic to the LoginService
+            return await _courseService.CreateCourse(request);
+        }
+    }
+}
