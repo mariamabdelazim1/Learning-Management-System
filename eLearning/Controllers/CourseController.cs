@@ -47,5 +47,14 @@ namespace eLearning.API.Controllers
         {
             return await _courseService.UpdateCourse(request);
         }
+
+        [Authorize]
+        [HttpDelete("deleteCourse")]
+        [Authorize(Policy = "AdminPolicy")] // Only allow Admins
+        public async Task<IActionResult> DeleteUser([FromBody] DeleteCourseRequest request)
+        {
+
+            return await _courseService.DeleteCourse(request);
+        }
     }
 }

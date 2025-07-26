@@ -145,6 +145,21 @@ namespace eLearning.Application.Services
             return new OkObjectResult("Course details updated successfully!");
         }
 
+        public async Task<IActionResult> DeleteCourse(DeleteCourseRequest request)
+        {
+            var courseRepository = _unitOfWork.GetRepository<Course>();
+
+            var course = await courseRepository.GetAsync(u => u.CourseId == request.CourseId);
+
+            if (course == null)
+                return new UnauthorizedObjectResult("Course does not exist");
+
+            await courseRepository.DeleteAsync(course); // actually deletes the user
+            await _unitOfWork.SaveAsync(); // saves the change to the DB
+
+            return new OkObjectResult($"Course with id  '{request.CourseId}' deleted successfully");
+
+        }
 
 
     }
