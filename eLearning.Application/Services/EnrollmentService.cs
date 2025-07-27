@@ -1,0 +1,62 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using eLearning.Application.Contracts;
+using eLearning.Application.DTOs.Requests;
+using eLearning.Domain.Entities;
+using eLearning.Domain.Enums;
+using eLearning.Domain.Interfaces.UnitOfWorkInterfaces;
+using Microsoft.AspNetCore.Mvc;
+
+namespace eLearning.Application.Services
+{
+    public class EnrollmentService : IEnrollmentService
+    {
+        private readonly IUnitOfWork _unitOfWork;
+        public EnrollmentService(IUnitOfWork unitOfWork)
+        {
+            _unitOfWork = unitOfWork;
+        }
+        public async Task<IActionResult> AddEnrollment(CreateEnrollmentRequest request)
+        {
+            var enrollmentRepository = _unitOfWork.GetRepository<EnrollmentPivot>();
+            var userRepository = _unitOfWork.GetRepository<User>();  // Repository to check if user exists
+            var courseRepository = _unitOfWork.GetRepository<Course>();  // Repository to check if course exists
+
+            // Check if the user exists and is a student
+            var user = await userRepository.GetAsync(u => u.UserId == request.UserId);
+            if (user == null)
+                return new NotFoundObjectResult("User does not exist.");
+
+            // Ensure the user is a student
+            if (user.Role != UserRole.Student)
+                return new BadRequestObjectResult("Only students can be enrolled in courses.");
+
+            // Check if the course exists
+            var course = await courseRepository.GetAsync(c => c.CourseId == request.CourseId);
+            if (course == null)
+                return new NotFoundObjectResult("Course does not exist.");
+
+            // Check if the user is already enrolled in the course
+            var existingEnrollment = await enrollmentRepository.GetAsync(e => e.UserId == request.UserId && e.CourseId == request.CourseId);
+            if (existingEnrollment != null)
+                return new ConflictObjectResult("User is already enrolled in this course.");
+
+            // Create the enrollment record
+            EnrollmentPivot enrollment = new EnrollmentPivot
+            {
+                UserId = request.UserId,
+                CourseId = request.CourseId,
+            };
+
+            // Add the enrollment and save to the database
+            await enrollmentRepository.AddAsync(enrollment);
+            await _unitOfWork.SaveAsync();
+
+            return new OkObjectResult("Student enrolled successfully!");
+        }
+
+    }
+}
