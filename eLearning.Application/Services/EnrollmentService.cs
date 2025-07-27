@@ -89,22 +89,27 @@ namespace eLearning.Application.Services
 
         public async Task<IActionResult> UpdateGrade(UpdateGradeRequest request)
         {
-            var userRepository = _unitOfWork.GetRepository<EnrollmentPivot>();
-            var enrollment = await userRepository.GetAsync(e => e.EnrollmentPivotId == request.EnrollmentPivotId);
+            var enrollmentRepository = _unitOfWork.GetRepository<EnrollmentPivot>();
+
+            // Fetch the enrollment record by its EnrollmentPivotId
+            var enrollment = await enrollmentRepository.GetAsync(e => e.EnrollmentPivotId == request.EnrollmentPivotId);
 
             // Check if the enrollment exists
             if (enrollment == null)
                 return new NotFoundObjectResult("Enrollment record not found.");
 
+            // Update only the Grade field 
             enrollment.Grade = request.Grade;
 
-            await userRepository.UpdateAsync(enrollment.EnrollmentPivotId,enrollment);
+            // Use the UpdateAsync method from the GenericRepository
+            await enrollmentRepository.UpdateAsync(enrollment.EnrollmentPivotId, enrollment);
 
             // Save changes to the database
             await _unitOfWork.SaveAsync();
-            return new OkObjectResult($"User Grade updated successfully! ");
-            
+
+            return new OkObjectResult("User Grade updated successfully!");
         }
+
 
 
     }
