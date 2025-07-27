@@ -87,6 +87,22 @@ namespace eLearning.Application.Services
             return new OkObjectResult(enrolledStudents);
         }
 
+        public async Task<IActionResult> UnenrollStudent(UnenrollStudentRequest request)
+        {
+            var userRepository = _unitOfWork.GetRepository<EnrollmentPivot>();
+
+            var user = await userRepository.GetAsync(u => u.EnrollmentPivotId == request.EnrollmentPivotId);
+
+            if (user == null)
+                return new UnauthorizedObjectResult("User does not exist");
+
+            await userRepository.DeleteAsync(user); // actually deletes the user
+            await _unitOfWork.SaveAsync(); // saves the change to the DB
+
+            return new OkObjectResult($"enrollment with id '{request.EnrollmentPivotId}' deleted successfully");
+
+        }
+
 
     }
 }

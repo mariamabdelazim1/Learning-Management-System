@@ -12,5 +12,6 @@ namespace eLearning.Application.Contracts
     {
         Task<IActionResult> AddEnrollment(CreateEnrollmentRequest request);
         Task<IActionResult> GetStudentsEnrolled();
+        Task<IActionResult> UnenrollStudent(UnenrollStudentRequest request);
     }
 }

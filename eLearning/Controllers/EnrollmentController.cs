@@ -36,5 +36,14 @@ namespace eLearning.API.Controllers
             return await _enrollmentService.GetStudentsEnrolled();
         }
 
+        [Authorize]
+        [HttpDelete("unenrollStudent")]
+        [Authorize(Policy = "AdminPolicy")] // Only allow Admins
+        public async Task<IActionResult> UnenrollStudent([FromBody] UnenrollStudentRequest request)
+        {
+
+            return await _enrollmentService.UnenrollStudent(request);
+        }
+
     }
 }
