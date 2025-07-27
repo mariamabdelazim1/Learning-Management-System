@@ -74,6 +74,7 @@ builder.Services.AddScoped<IUpdateUserService, UpdateUserService>();
 builder.Services.AddScoped<IUpdatePasswordService, UpdatePasswordService>();
 builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
+builder.Services.AddScoped<IWeekService, WeekService>();
 builder.Services.AddHttpContextAccessor();  
 
 var app = builder.Build();

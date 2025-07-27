@@ -168,6 +168,9 @@ namespace eLearning.Infrastructure.Migrations
                     b.Property<int>("UserId")
                         .HasColumnType("int");
 
+                    b.Property<int>("WeekNumber")
+                        .HasColumnType("int");
+
                     b.HasKey("WeekId");
 
                     b.HasIndex("CourseId");

@@ -1,0 +1,31 @@
+﻿using eLearning.Application.DTOs.Requests;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using eLearning.Application.DTOs.Requests;
+using eLearning.Application.Contracts;
+using eLearning.Application.Services;
+
+namespace eLearning.API.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    public class WeekController : ControllerBase
+    {
+        private readonly IWeekService _weekService;
+        public WeekController(IWeekService weekService)
+        {
+            _weekService = weekService;
+        }
+        [Authorize]
+        [HttpPost("addWeek")]
+        [Authorize(Policy = "AdminPolicy")] // Only allow Admins
+        public async Task<IActionResult> AddWeek([FromBody] AddWeekRequest request)
+        {
+
+            return await _weekService.AddWeek(request);
+        }
+
+
+    }
+}

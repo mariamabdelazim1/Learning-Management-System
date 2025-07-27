@@ -9,6 +9,8 @@ namespace eLearning.Domain.Entities
     public class Week
     {
         public int WeekId { get; set; }         // Primary key
+
+        public int WeekNumber { get; set; }    // Week number in the course
         public string? Lecture { get; set; }
         public string? Assignment { get; set; }
         public string? Quiz { get; set; }
