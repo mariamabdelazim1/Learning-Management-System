@@ -37,6 +37,7 @@ namespace eLearning.API.Controllers
         }
 
         [Authorize]
+
         [HttpDelete("unenrollStudent")]
         [Authorize(Policy = "AdminPolicy")] // Only allow Admins
         public async Task<IActionResult> UnenrollStudent([FromBody] UnenrollStudentRequest request)
@@ -46,5 +47,14 @@ namespace eLearning.API.Controllers
         }
 
         
+
+        [HttpPut("updateGrade")]
+        [Authorize(Policy = "TeacherPolicy")] // Only allow Teachers
+        public async Task<IActionResult> UpdateGrade(UpdateGradeRequest request)
+        {
+            return await _enrollmentService.UpdateGrade(request);
+        }
+
+
     }
 }
