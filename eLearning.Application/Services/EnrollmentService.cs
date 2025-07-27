@@ -5,10 +5,12 @@ using System.Text;
 using System.Threading.Tasks;
 using eLearning.Application.Contracts;
 using eLearning.Application.DTOs.Requests;
+using eLearning.Application.DTOs.Responses;
 using eLearning.Domain.Entities;
 using eLearning.Domain.Enums;
 using eLearning.Domain.Interfaces.UnitOfWorkInterfaces;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace eLearning.Application.Services
 {
@@ -57,6 +59,34 @@ namespace eLearning.Application.Services
 
             return new OkObjectResult("Student enrolled successfully!");
         }
+
+        public async Task<IActionResult> GetStudentsEnrolled()
+        {
+            var enrollmentRepository = _unitOfWork.GetRepository<EnrollmentPivot>();
+            var userRepository = _unitOfWork.GetRepository<User>();  // Repository to get student details
+            var courseRepository = _unitOfWork.GetRepository<Course>();  // Repository to get course details
+
+            // Query to get all enrollments with associated user (student) and course information
+            var enrollments = await enrollmentRepository.Query()
+                .Include(e => e.user)  // Include student details (User)
+                .Include(e => e.Course)  // Include course details
+                .ToListAsync();
+
+            // Map the enrollments to the response DTO
+            var enrolledStudents = enrollments.Select(e => new GetStudentsEnrolled
+            {
+                EnrollmentPivotId = e.EnrollmentPivotId,
+                Grade = e.Grade,  
+                UserId = e.UserId,
+                CourseId = e.CourseId,
+                CourseName = e.Course.CourseName,  // Get the course name from the related Course entity
+                StudentName = $"{e.user.FirstName} {e.user.LastName}"  // Concatenate first and last name of student
+            }).ToList();
+
+            // Return the list of enrolled students as a response
+            return new OkObjectResult(enrolledStudents);
+        }
+
 
     }
 }

@@ -11,5 +11,6 @@ namespace eLearning.Application.Contracts
     public interface IEnrollmentService
     {
         Task<IActionResult> AddEnrollment(CreateEnrollmentRequest request);
+        Task<IActionResult> GetStudentsEnrolled();
     }
 }

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using eLearning.Application.DTOs.Requests;
 using eLearning.Application.Contracts;
+using eLearning.Application.Services;
 
 namespace eLearning.API.Controllers
 {
@@ -26,5 +27,14 @@ namespace eLearning.API.Controllers
             
             return await _enrollmentService.AddEnrollment(request);
         }
+
+        [Authorize]
+        [Authorize(Roles = "Admin,Teacher")]
+        [HttpGet("getStudents")]
+        public async Task<IActionResult> GetStudents()
+        {
+            return await _enrollmentService.GetStudentsEnrolled();
+        }
+
     }
 }

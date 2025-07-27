@@ -9,7 +9,7 @@ namespace eLearning.Domain.Entities
     public class EnrollmentPivot
     {
         public int EnrollmentPivotId { get; set; }    // Primary key
-        public string? Grade { get; set; }
+        public string? Grade { get; set; } = "U";
         public int UserId { get; set; }       // Foreign Key to Student
         public virtual User? user { get; set; }     // Navigation Property
         public int CourseId { get; set; }        // Foreign Key to Course
