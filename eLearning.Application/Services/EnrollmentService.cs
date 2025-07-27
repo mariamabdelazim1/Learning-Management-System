@@ -87,6 +87,25 @@ namespace eLearning.Application.Services
             return new OkObjectResult(enrolledStudents);
         }
 
+        public async Task<IActionResult> UpdateGrade(UpdateGradeRequest request)
+        {
+            var userRepository = _unitOfWork.GetRepository<EnrollmentPivot>();
+            var enrollment = await userRepository.GetAsync(e => e.EnrollmentPivotId == request.EnrollmentPivotId);
+
+            // Check if the enrollment exists
+            if (enrollment == null)
+                return new NotFoundObjectResult("Enrollment record not found.");
+
+            enrollment.Grade = request.Grade;
+
+            await userRepository.UpdateAsync(enrollment.EnrollmentPivotId,enrollment);
+
+            // Save changes to the database
+            await _unitOfWork.SaveAsync();
+            return new OkObjectResult($"User Grade updated successfully! ");
+            
+        }
+
 
     }
 }

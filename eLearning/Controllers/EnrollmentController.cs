@@ -36,5 +36,13 @@ namespace eLearning.API.Controllers
             return await _enrollmentService.GetStudentsEnrolled();
         }
 
+        [Authorize]
+        [HttpPut("updateGrade")]
+        [Authorize(Policy = "TeacherPolicy")] // Only allow Teachers
+        public async Task<IActionResult> UpdateGrade(UpdateGradeRequest request)
+        {
+            return await _enrollmentService.UpdateGrade(request);
+        }
+
     }
 }
