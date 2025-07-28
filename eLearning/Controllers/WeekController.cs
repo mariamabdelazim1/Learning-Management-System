@@ -33,8 +33,15 @@ namespace eLearning.API.Controllers
         {
             //Call the service to handle the file upload
             return  await _weekService.UploadLecture(file);
-           
 
+        }
+
+        [HttpPost("uploadAssignment")]
+        [Authorize(Policy = "TeacherPolicy")] // Only allow Admins
+        public async Task<IActionResult> UploadAssignment([FromForm] FileRequest file)
+        {
+            //Call the service to handle the file upload
+            return await _weekService.UploadAssignment(file);
 
         }
 

@@ -13,5 +13,6 @@ namespace eLearning.Application.Contracts
     {
         Task<IActionResult> AddWeek(AddWeekRequest request);
         Task<IActionResult> UploadLecture(FileRequest file);
+        Task<IActionResult> UploadAssignment(FileRequest file);
     }
 }

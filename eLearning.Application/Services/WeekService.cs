@@ -180,6 +180,108 @@ namespace eLearning.Application.Services
             }
         }
 
+        public async Task<IActionResult> UploadAssignment(FileRequest file)
+        {
+            var authorizationHeader = _httpContextAccessor.HttpContext.Request.Headers["Authorization"].ToString();
+
+            var token = _authService.ExtractToken();
+            if (token == null)
+            {
+                return new UnauthorizedObjectResult("Authorization token is missing or malformed.");
+            }
+
+            var username = _authService.ExtractUsernameFromToken(token);
+
+            // Retrieve the teacher by username
+            var teacherResult = await _getUsersService.GetTeacherByUsername(username);
+
+            // Check if teacherResult is a valid response
+            if (teacherResult is NotFoundObjectResult)
+            {
+                return new UnauthorizedObjectResult("Teacher not found.");
+            }
+
+            // Extract the teacher data from the result
+            var teacher = (teacherResult as OkObjectResult)?.Value as GetTeacherResponse;
+
+            if (teacher == null)
+            {
+                return new UnauthorizedObjectResult("Teacher not found.");
+            }
+
+            // Get the Course Name and Week Number from the request
+            string courseName = file.CourseName;  // Course Name from the request
+            int weekNumber = file.WeekNumber;    // Week Number from the request
+
+            // Validate that weekNumber is between 1 and 16 (inclusive)
+            if (weekNumber < 1 || weekNumber > 16)
+            {
+                return new BadRequestObjectResult("Week number must be between 1 and 16.");
+            }
+
+            // Check if the teacher is assigned to the course
+            var courseRepository = _unitOfWork.GetRepository<Course>();
+            var course = await courseRepository.GetAsync(c => c.CourseName == courseName);
+
+            if (course == null)
+            {
+                return new NotFoundObjectResult("Course not found.");
+            }
+
+            // Check if the teacher is the assigned user for the course
+            if (course.UserId != teacher.UserId)
+            {
+                return new BadRequestObjectResult("Teacher is not assigned to this course.");
+            }
+
+            if (file == null || file.File.Length == 0)
+            {
+                return new BadRequestObjectResult("No file uploaded.");
+            }
+
+            if (string.IsNullOrEmpty(file.FileName))
+            {
+                return new BadRequestObjectResult("File name is required.");
+            }
+
+            try
+            {
+                // Sanitize the course name for use in directory structure (replace spaces and slashes)
+                string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+
+                // Define the directory where files will be uploaded, including the Lectures subfolder
+                string uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Assignment");
+
+                // Ensure the directory exists
+                Directory.CreateDirectory(uploadDir);  // Creates the necessary directories if they don't exist
+
+                // Check if there are any files in the directory (if there is at least one file)
+                var existingFiles = Directory.GetFiles(uploadDir);
+                if (existingFiles.Length > 0)
+                {
+                    // Delete all files in the directory
+                    foreach (var filePath in existingFiles)
+                    {
+                        System.IO.File.Delete(filePath);
+                    }
+                }
+
+                // Define the full path for the new file
+                string newFilePath = Path.Combine(uploadDir, file.FileName);
+
+                // Call FileHandler to upload the new file
+                await _fileHandler.UploadAsync(file.File, uploadDir);
+
+                // Return the file path after successful upload
+                return new OkObjectResult($"File uploaded successfully. File path: {newFilePath}");
+            }
+            catch (Exception ex)
+            {
+                // Handle any errors during file upload
+                return new BadRequestObjectResult($"Error while uploading the file: {ex.Message}");
+            }
+        }
+
 
 
 
