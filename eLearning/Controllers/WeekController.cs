@@ -45,5 +45,14 @@ namespace eLearning.API.Controllers
 
         }
 
+        [HttpPost("uploadQuiz")]
+        [Authorize(Policy = "TeacherPolicy")] // Only allow Admins
+        public async Task<IActionResult> UploadQuiz([FromForm] FileRequest file)
+        {
+            //Call the service to handle the file upload
+            return await _weekService.UploadQuiz(file);
+
+        }
+
     }
 }
