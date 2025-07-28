@@ -17,6 +17,7 @@ namespace eLearning.API.Controllers
         {
             _weekService = weekService;
         }
+
         [Authorize]
         [HttpPost("addWeek")]
         [Authorize(Policy = "AdminPolicy")] // Only allow Admins
@@ -26,6 +27,16 @@ namespace eLearning.API.Controllers
             return await _weekService.AddWeek(request);
         }
 
+        [HttpPost("uploadLecture")]
+        [Authorize(Policy = "TeacherPolicy")] // Only allow Admins
+        public async Task<IActionResult> UploadLecture([FromForm] FileRequest file)
+        {
+            //Call the service to handle the file upload
+            return  await _weekService.UploadLecture(file);
+           
+
+
+        }
 
     }
 }

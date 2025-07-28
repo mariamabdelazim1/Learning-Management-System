@@ -76,7 +76,7 @@ namespace eLearning.Application.Services
             var enrolledStudents = enrollments.Select(e => new GetStudentsEnrolled
             {
                 EnrollmentPivotId = e.EnrollmentPivotId,
-                Grade = e.Grade,  
+                Grade = e.Grade,
                 UserId = e.UserId,
                 CourseId = e.CourseId,
                 CourseName = e.Course.CourseName,  // Get the course name from the related Course entity
@@ -86,6 +86,49 @@ namespace eLearning.Application.Services
             // Return the list of enrolled students as a response
             return new OkObjectResult(enrolledStudents);
         }
+
+        public async Task<IActionResult> UnenrollStudent(UnenrollStudentRequest request)
+        {
+            var userRepository = _unitOfWork.GetRepository<EnrollmentPivot>();
+
+            var user = await userRepository.GetAsync(u => u.EnrollmentPivotId == request.EnrollmentPivotId);
+
+            if (user == null)
+                return new UnauthorizedObjectResult("User does not exist");
+
+            await userRepository.DeleteAsync(user); // actually deletes the user
+            await _unitOfWork.SaveAsync(); // saves the change to the DB
+
+            return new OkObjectResult($"enrollment with id '{request.EnrollmentPivotId}' deleted successfully");
+
+        }
+
+
+
+        public async Task<IActionResult> UpdateGrade(UpdateGradeRequest request)
+        {
+            var enrollmentRepository = _unitOfWork.GetRepository<EnrollmentPivot>();
+
+            // Fetch the enrollment record by its EnrollmentPivotId
+            var enrollment = await enrollmentRepository.GetAsync(e => e.EnrollmentPivotId == request.EnrollmentPivotId);
+
+            // Check if the enrollment exists
+            if (enrollment == null)
+                return new NotFoundObjectResult("Enrollment record not found.");
+
+            // Update only the Grade field 
+            enrollment.Grade = request.Grade;
+
+            // Use the UpdateAsync method from the GenericRepository
+            await enrollmentRepository.UpdateAsync(enrollment.EnrollmentPivotId, enrollment);
+
+            // Save changes to the database
+            await _unitOfWork.SaveAsync();
+
+            return new OkObjectResult("User Grade updated successfully!");
+        }
+
+
 
 
     }

@@ -1,4 +1,5 @@
 ﻿using eLearning.Application.DTOs.Requests;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System;
 using System.Collections.Generic;
@@ -11,5 +12,6 @@ namespace eLearning.Application.Contracts
     public interface IWeekService
     {
         Task<IActionResult> AddWeek(AddWeekRequest request);
+        Task<IActionResult> UploadLecture(FileRequest file);
     }
 }

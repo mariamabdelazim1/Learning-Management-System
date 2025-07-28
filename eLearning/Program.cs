@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Identity;
 using eLearning.Application.Services;
 using System.Text.Json.Serialization;
 using eLearning.Application.Contracts;
+using eLearning.Domain.Interfaces.UtilityInterfaces.FileHandlerInterfaces;
+using eLearning.Infrastructure.Utility.FileHandler;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -65,9 +67,9 @@ builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddRoleBasedAuthorization();
 
 // Register application services 
-builder.Services.AddScoped<IAuthService,AuthService>();
-builder.Services.AddScoped<ILoginService,LoginService>();
-builder.Services.AddScoped<ISignUpService, SignUpService>();  
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ILoginService, LoginService>();
+builder.Services.AddScoped<ISignUpService, SignUpService>();
 builder.Services.AddScoped<IDeleteUserService, DeleteUserService>();
 builder.Services.AddScoped<IGetUsersService, GetUsersService>();
 builder.Services.AddScoped<IUpdateUserService, UpdateUserService>();
@@ -75,7 +77,8 @@ builder.Services.AddScoped<IUpdatePasswordService, UpdatePasswordService>();
 builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
 builder.Services.AddScoped<IWeekService, WeekService>();
-builder.Services.AddHttpContextAccessor();  
+builder.Services.AddScoped<IFileHandler, FileHandler>();
+builder.Services.AddHttpContextAccessor();
 
 var app = builder.Build();
 
