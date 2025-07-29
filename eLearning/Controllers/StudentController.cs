@@ -37,5 +37,14 @@ namespace eLearning.API.Controllers
         {
             return await _studentService.GetSubmittedAssignment( courseId, weekNumber);
         }
+
+        [HttpPost("submitQuiz")]
+        [Authorize(Policy = "StudentPolicy")]
+        public async Task<IActionResult> SubmitQuiz([FromForm] FileRequest file)
+        {
+            //Call the service to handle the file upload
+            return await _studentService.SubmitQuiz(file);
+
+        }
     }
 }

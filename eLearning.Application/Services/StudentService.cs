@@ -228,6 +228,113 @@ namespace eLearning.Application.Services
             }
         }
 
+        public async Task<IActionResult> SubmitQuiz(FileRequest file)
+        {
+            var authorizationHeader = _httpContextAccessor.HttpContext.Request.Headers["Authorization"].ToString();
+
+            var token = _authService.ExtractToken();
+            if (token == null)
+            {
+                return new UnauthorizedObjectResult("Authorization token is missing or malformed.");
+            }
+
+            var username = _authService.ExtractUsernameFromToken(token);
+
+            // Fetch the student by username from GetStudentByUsername method
+            var studentResult = await _getUsersService.GetStudentByUsername(username);
+
+            // Log the studentResult to check what it contains
+            Console.WriteLine("studentResult: " + studentResult);  // Log entire studentResult
+
+            // Ensure the result is an OkObjectResult (i.e., successful response)
+            if (studentResult is OkObjectResult okResult)
+            {
+                // Log the Value of OkObjectResult to inspect what's inside
+                Console.WriteLine("Value inside OkObjectResult: " + okResult.Value);  // Log the value inside OkObjectResult
+
+                // Extract the student data from the result
+                var student = okResult.Value as GetStudentResponse;  // Cast directly to GetStudentResponse
+
+                // If student is null, return unauthorized error
+                if (student == null)
+                {
+                    Console.WriteLine("Student is null.");
+                    return new UnauthorizedObjectResult("Student not found.");
+                }
+
+                // Get the Course Name and Week Number from the request
+                string courseName = file.CourseName;  // Course Name from the request
+                int weekNumber = file.WeekNumber;    // Week Number from the request
+
+                // Validate that weekNumber is between 1 and 16 (inclusive)
+                if (weekNumber < 1 || weekNumber > 16)
+                {
+                    return new BadRequestObjectResult("Week number must be between 1 and 16.");
+                }
+
+                // Check if the course exists
+                var courseRepository = _unitOfWork.GetRepository<Course>();
+                var course = await courseRepository.GetAsync(c => c.CourseName == courseName);
+
+                if (course == null)
+                {
+                    return new NotFoundObjectResult("Course not found.");
+                }
+
+                // Check if the student is enrolled in the course
+                var enrollmentRepository = _unitOfWork.GetRepository<EnrollmentPivot>(); // Assuming EnrollmentPivot links students to courses
+                var enrollment = await enrollmentRepository.GetAsync(e => e.UserId == student.UserId && e.CourseId == course.CourseId);
+
+                if (enrollment == null)
+                {
+                    return new BadRequestObjectResult("Student is not enrolled in this course.");
+                }
+
+                if (file == null || file.File.Length == 0)
+                {
+                    return new BadRequestObjectResult("No file uploaded.");
+                }
+
+                if (string.IsNullOrEmpty(file.FileName))
+                {
+                    return new BadRequestObjectResult("File name is required.");
+                }
+
+                try
+                {
+                    // Sanitize the course name for use in directory structure (replace spaces and slashes)
+                    string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+
+                    // Define the directory where the assignment will be uploaded (in the "Submit Assignment" folder)
+                    // The directory path will be unique to each student (using UserId)
+                    string submitAssignmentDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Submit Quiz", $"{student.UserId}");
+
+                    // Ensure the directory exists for the student
+                    Directory.CreateDirectory(submitAssignmentDir);  // Creates the necessary directories if they don't exist
+
+                    // Define the full path for the new file
+                    string newFilePath = Path.Combine(submitAssignmentDir, file.FileName);
+
+                    // Call FileHandler to upload the new file
+                    await _fileHandler.UploadAsync(file.File, submitAssignmentDir);
+
+                    // Return the file path after successful upload
+                    return new OkObjectResult($"Quiz submitted successfully. File path: {newFilePath}");
+                }
+                catch (Exception ex)
+                {
+                    // Handle any errors during file upload
+                    return new BadRequestObjectResult($"Error while uploading the file: {ex.Message}");
+                }
+            }
+            else
+            {
+                // If studentResult is not OkObjectResult, log the issue
+                Console.WriteLine("Unexpected result type: " + studentResult.GetType());
+                return new UnauthorizedObjectResult("Student not found.");
+            }
+        }
+
 
 
 

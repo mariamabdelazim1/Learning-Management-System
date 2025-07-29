@@ -13,5 +13,7 @@ namespace eLearning.Application.Contracts
          Task<IActionResult> SubmitAssignment(FileRequest file);
 
         Task<IActionResult> GetSubmittedAssignment( int courseId, int weekNumber);
+
+        Task<IActionResult> SubmitQuiz(FileRequest file);
     }
 }
