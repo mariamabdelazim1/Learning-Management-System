@@ -29,6 +29,8 @@ namespace eLearning.Application.Contracts
 
         Task<IActionResult> GetAllSubmittedAssignments(int courseId, int weekNumber);
 
+        Task<IActionResult> GetAllSubmittedQuiz(int courseId, int weekNumber);
+
 
 
     }
