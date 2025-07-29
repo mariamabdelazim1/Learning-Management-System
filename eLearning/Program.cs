@@ -78,6 +78,7 @@ builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
 builder.Services.AddScoped<IWeekService, WeekService>();
 builder.Services.AddScoped<IFileHandler, FileHandler>();
+builder.Services.AddScoped<IStudentService, StudentService>();
 builder.Services.AddHttpContextAccessor();
 
 var app = builder.Build();

@@ -1,0 +1,131 @@
+﻿using eLearning.Application.Contracts;
+using eLearning.Application.DTOs.Requests;
+using eLearning.Application.DTOs.Responses;
+using eLearning.Domain.Entities;
+using eLearning.Domain.Interfaces.UnitOfWorkInterfaces;
+using eLearning.Domain.Interfaces.UtilityInterfaces.FileHandlerInterfaces;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace eLearning.Application.Services
+{
+    public class StudentService:IStudentService
+    {
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly IFileHandler _fileHandler;
+        private readonly IAuthService _authService;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IGetUsersService _getUsersService;
+
+        public StudentService(IUnitOfWork unitOfWork, IFileHandler fileHandler, IAuthService authService, IHttpContextAccessor httpContextAccessor, IGetUsersService getUsersService)
+        {
+            _unitOfWork = unitOfWork;
+            _fileHandler = fileHandler;
+            _authService = authService;
+            _httpContextAccessor = httpContextAccessor;
+            _getUsersService = getUsersService;
+        }
+
+        public async Task<IActionResult> SubmitAssignment(FileRequest file)
+        {
+            var authorizationHeader = _httpContextAccessor.HttpContext.Request.Headers["Authorization"].ToString();
+
+            var token = _authService.ExtractToken();
+            if (token == null)
+            {
+                return new UnauthorizedObjectResult("Authorization token is missing or malformed.");
+            }
+
+            var username = _authService.ExtractUsernameFromToken(token);
+
+            // Fetch the student by username from GetStudentByUsername method
+            var studentResult = await _getUsersService.GetStudentByUsername(username);
+
+            // Check if studentResult is a valid response
+            if (studentResult is NotFoundObjectResult)
+            {
+                return new UnauthorizedObjectResult("Student not found.");
+            }
+
+            // Extract the student data from the result
+            var student = (studentResult as OkObjectResult)?.Value as GetTeacherResponse;
+
+            if (student == null)
+            {
+                return new UnauthorizedObjectResult("Student not found.");
+            }
+
+            // Get the Course Name and Week Number from the request
+            string courseName = file.CourseName;  // Course Name from the request
+            int weekNumber = file.WeekNumber;    // Week Number from the request
+
+            // Validate that weekNumber is between 1 and 16 (inclusive)
+            if (weekNumber < 1 || weekNumber > 16)
+            {
+                return new BadRequestObjectResult("Week number must be between 1 and 16.");
+            }
+
+            // Check if the course exists
+            var courseRepository = _unitOfWork.GetRepository<Course>();
+            var course = await courseRepository.GetAsync(c => c.CourseName == courseName);
+
+            if (course == null)
+            {
+                return new NotFoundObjectResult("Course not found.");
+            }
+
+            // Check if the student is enrolled in the course
+            var enrollmentRepository = _unitOfWork.GetRepository<EnrollmentPivot>(); // Assuming EnrollmentPivot links students to courses
+            var enrollment = await enrollmentRepository.GetAsync(e => e.UserId == student.UserId && e.CourseId == course.CourseId);
+
+            if (enrollment == null)
+            {
+                return new BadRequestObjectResult("Student is not enrolled in this course.");
+            }
+
+            if (file == null || file.File.Length == 0)
+            {
+                return new BadRequestObjectResult("No file uploaded.");
+            }
+
+            if (string.IsNullOrEmpty(file.FileName))
+            {
+                return new BadRequestObjectResult("File name is required.");
+            }
+
+            try
+            {
+                // Sanitize the course name for use in directory structure (replace spaces and slashes)
+                string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+
+                // Define the directory where the assignment will be uploaded (in the "Submit Assignment" folder)
+                // The directory path will be unique to each student (using UserId)
+                string submitAssignmentDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Submit Assignment", $"{student.UserId}");
+
+                // Ensure the directory exists for the student
+                Directory.CreateDirectory(submitAssignmentDir);  // Creates the necessary directories if they don't exist
+
+                // Define the full path for the new file
+                string newFilePath = Path.Combine(submitAssignmentDir, file.FileName);
+
+                // Call FileHandler to upload the new file
+                await _fileHandler.UploadAsync(file.File, submitAssignmentDir);
+
+                // Return the file path after successful upload
+                return new OkObjectResult($"Assignment submitted successfully. File path: {newFilePath}");
+            }
+            catch (Exception ex)
+            {
+                // Handle any errors during file upload
+                return new BadRequestObjectResult($"Error while uploading the file: {ex.Message}");
+            }
+        }
+
+
+    }
+}
