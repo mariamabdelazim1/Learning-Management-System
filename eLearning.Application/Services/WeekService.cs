@@ -732,7 +732,71 @@ namespace eLearning.Application.Services
 
         }
 
-        
+        public async Task<IActionResult> GetAllSubmittedAssignments(int courseId, int weekNumber)
+        {
+            // Get the course to check if it exists
+            var courseRepository = _unitOfWork.GetRepository<Course>();
+            var course = await courseRepository.GetAsync(c => c.CourseId == courseId);
+
+            if (course == null)
+            {
+                return new NotFoundObjectResult("Course not found.");
+            }
+
+            // Get all students enrolled in the course using GetAllAsync
+            var enrollmentRepository = _unitOfWork.GetRepository<EnrollmentPivot>();
+            var enrollments = await enrollmentRepository.GetAllAsync(e => e.CourseId == course.CourseId);
+
+            if (enrollments == null || !enrollments.Any())
+            {
+                return new NotFoundObjectResult("No students are enrolled in this course.");
+            }
+
+            List<string> studentAssignments = new List<string>();
+
+            // Iterate through each enrollment and find the student's assignment
+            foreach (var enrollment in enrollments)
+            {
+                var studentRepository = _unitOfWork.GetRepository<Student>();
+                var student = await studentRepository.GetAsync(s => s.UserId == enrollment.UserId);
+
+                if (student != null)
+                {
+                    // Sanitize the course name for use in the directory path
+                    string sanitizedCourseName = course.CourseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+                    string submitAssignmentDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Submit Assignment", $"{student.UserId}");
+
+                    // Check if the directory exists
+                    if (Directory.Exists(submitAssignmentDir))
+                    {
+                        // List all files in the directory (if any)
+                        var files = Directory.GetFiles(submitAssignmentDir);
+
+                        // If files are found, add them to the list
+                        if (files.Length > 0)
+                        {
+                            foreach (var file in files)
+                            {
+                                studentAssignments.Add(file); // Add the file path to the list
+                            }
+                        }
+                    }
+                }
+            }
+
+            // If no assignments were found for any student, return a message
+            if (studentAssignments.Count == 0)
+            {
+                return new NotFoundObjectResult("No assignment files found for any student.");
+            }
+
+            // Return all found assignment file paths
+            return new OkObjectResult(studentAssignments);
+        }
+
+
+
+
 
 
 
