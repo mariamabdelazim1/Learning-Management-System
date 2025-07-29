@@ -16,7 +16,8 @@ namespace eLearning.Application.Contracts
         Task<IActionResult> UploadAssignment(FileRequest file);
 
         Task<IActionResult> UploadQuiz(FileRequest file);
-
         Task<IActionResult> GetLecture(string courseName, int weekNumber);
+
+         Task<IActionResult> GetAsmnt(string courseName, int weekNumber);
     }
 }
