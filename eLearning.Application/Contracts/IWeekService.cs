@@ -24,5 +24,7 @@ namespace eLearning.Application.Contracts
 
         Task<IActionResult> DeleteLecture(DeleteLectureRequest request);
         Task<IActionResult> DeleteAsmnt(DeleteLectureRequest request);
+
+        Task<IActionResult> DeleteQuiz(DeleteLectureRequest request);
     }
 }
