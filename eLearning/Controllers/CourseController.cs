@@ -63,5 +63,12 @@ namespace eLearning.API.Controllers
         {
             return await _courseService.getCoursesRegistered();
         }
+
+        [Authorize]
+        [HttpGet("getCoursesTaught")]
+        public async Task<IActionResult> GetCoursesTaught()
+        {
+            return await _courseService.GetCoursesTaught();
+        }
     }
 }

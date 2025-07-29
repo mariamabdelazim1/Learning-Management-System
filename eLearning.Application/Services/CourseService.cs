@@ -221,6 +221,62 @@ namespace eLearning.Application.Services
             return new OkObjectResult(courseDtos);
         }
 
+        public async Task<IActionResult> GetCoursesTaught()
+        {
+            // Extract the authorization token from the request header
+            var authorizationHeader = _httpContextAccessor.HttpContext.Request.Headers["Authorization"].ToString();
+
+            var token = _authService.ExtractToken();
+            if (token == null)
+            {
+                return new UnauthorizedObjectResult("Authorization token is missing or malformed.");
+            }
+
+            var username = _authService.ExtractUsernameFromToken(token);
+
+            var teacherResult = await _getUsersService.GetTeacherByUsername(username);
+
+            if (teacherResult is NotFoundObjectResult notFound)
+            {
+                return new NotFoundObjectResult($"Teacher with username '{username}' not found.");
+            }
+
+            var teacherDTO = (teacherResult as OkObjectResult)?.Value as GetTeacherResponse;  // Extract teacher data from the response
+
+            if (teacherDTO == null)
+            {
+                return new BadRequestObjectResult("Error extracting teacher information.");
+            }
+
+            // Get the teacher ID from the returned DTO
+            var teacherId = teacherDTO.UserId;
+
+            // Retrieve the list of courses the teacher is teaching
+            var courseRepository = _unitOfWork.GetRepository<Course>();
+
+            var coursesTaught = await courseRepository.Query()
+                .Where(c => c.UserId == teacherId)  // Filter by teacher's UserId (teacher is assigned to the course)
+                .ToListAsync();
+
+            if (coursesTaught == null || !coursesTaught.Any())
+            {
+                return new NotFoundObjectResult("No courses found for this teacher.");
+            }
+
+            // Map the courses to response DTOs
+            var courseDtos = coursesTaught.Select(c => new GetCourseResponse
+            {
+                CourseId = c.CourseId,
+                CourseName = c.CourseName,
+                RelatedDepartment = c.RelatedDepartment,
+                TeacherName = $"{c.user.FirstName} {c.user.LastName}"  // Assuming Course has a reference to the teacher (user)
+            }).ToList();
+
+            return new OkObjectResult(courseDtos);
+        }
+
+
+
 
 
 
