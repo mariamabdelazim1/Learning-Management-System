@@ -46,5 +46,14 @@ namespace eLearning.API.Controllers
             return await _studentService.SubmitQuiz(file);
 
         }
+
+        [Authorize]
+        [HttpGet("getSubmittedQuiz/{courseId}/{weekNumber}")]
+        [Authorize(Policy = "StudentPolicy")]
+
+        public async Task<IActionResult> GetSubmittedQuiz(int courseId, int weekNumber)
+        {
+            return await _studentService.GetSubmittedQuiz(courseId, weekNumber);
+        }
     }
 }
