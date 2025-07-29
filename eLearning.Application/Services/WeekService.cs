@@ -478,6 +478,52 @@ namespace eLearning.Application.Services
             return new OkObjectResult($"Lecture file available: {lectureFilePath}");
         }
 
+        public async Task<IActionResult> GetQuiz(string courseName, int weekNumber)
+        {
+            // Check if the weekNumber is valid
+            if (weekNumber < 1 || weekNumber > 16)
+            {
+                return new BadRequestObjectResult("Week number must be between 1 and 16.");
+            }
+
+            // Check if the course exists
+            var courseRepository = _unitOfWork.GetRepository<Course>();
+            var course = await courseRepository.GetAsync(c => c.CourseName == courseName);
+            if (course == null)
+            {
+                return new NotFoundObjectResult("Course not found.");
+            }
+
+            // Retrieve the specific lecture for the given course and week number
+            string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+            string quizDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Quiz");
+
+            // Check if the directory exists before trying to access files
+            if (!Directory.Exists(quizDir))
+            {
+                return new NotFoundObjectResult($"No directory found for {courseName} - Week {weekNumber}. Lecture directory does not exist.");
+            }
+
+            // Check if any lecture file exists for the given week
+            var lectureFiles = Directory.GetFiles(quizDir);
+            if (lectureFiles.Length == 0)
+            {
+                // Handle the case where no lecture is available for this week
+                return new NotFoundObjectResult($"No lecture available for {courseName} - Week {weekNumber}.");
+            }
+
+            // Get the first lecture file (or you could return a list if multiple files exist)
+            string lectureFilePath = lectureFiles.First();
+
+            // Ensure the file exists before attempting to return it
+            if (!System.IO.File.Exists(lectureFilePath))
+            {
+                return new NotFoundObjectResult("File not found.");
+            }
+
+            // Return a message or file path for informational purposes
+            return new OkObjectResult($"Lecture file available: {lectureFilePath}");
+        }
 
 
 

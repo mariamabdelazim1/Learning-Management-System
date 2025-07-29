@@ -70,5 +70,12 @@ namespace eLearning.API.Controllers
             return await _weekService.GetAsmnt(courseName, weekNo);
         }
 
+        [Authorize]
+        [HttpGet("getQuiz/{courseName}/{weekNo}")]
+
+        public async Task<IActionResult> GetQuiz(string courseName, int weekNo)
+        {
+            return await _weekService.GetQuiz(courseName, weekNo);
+        }
     }
 }
