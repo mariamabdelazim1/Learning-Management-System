@@ -54,5 +54,13 @@ namespace eLearning.API.Controllers
 
         }
 
+        [Authorize]
+        [HttpGet("getTeacher/{courseName}/{weekNo}")]
+        
+        public async Task<IActionResult> GetLecture(string courseName,int weekNo)
+        {
+            return await _weekService.GetLecture( courseName, weekNo);
+        }
+
     }
 }
