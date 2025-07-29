@@ -525,6 +525,75 @@ namespace eLearning.Application.Services
             return new OkObjectResult($"Lecture file available: {lectureFilePath}");
         }
 
+        public async Task<IActionResult> DeleteLecture(DeleteLectureRequest request)
+        {
+            // Check if the weekNumber is valid
+            if (request.WeekNumber < 1 || request.WeekNumber > 16)
+            {
+                return new BadRequestObjectResult("Week number must be between 1 and 16.");
+            }
+            var authorizationHeader = _httpContextAccessor.HttpContext.Request.Headers["Authorization"].ToString();
+
+            var token = _authService.ExtractToken();
+            if (token == null)
+            {
+                return new UnauthorizedObjectResult("Authorization token is missing or malformed.");
+            }
+
+            var username = _authService.ExtractUsernameFromToken(token);
+
+            // Retrieve the teacher by username
+            var teacherResult = await _getUsersService.GetTeacherByUsername(username);
+
+            // Check if teacherResult is a valid response
+            if (teacherResult is NotFoundObjectResult)
+            {
+                return new UnauthorizedObjectResult("Teacher not found.");
+            }
+
+            // Extract the teacher data from the result
+            var teacher = (teacherResult as OkObjectResult)?.Value as GetTeacherResponse;
+
+            if (teacher == null)
+            {
+                return new UnauthorizedObjectResult("Teacher not found.");
+            }
+            // Check if the course exists
+            var courseRepository = _unitOfWork.GetRepository<Course>();
+            var course = await courseRepository.GetAsync(c => c.CourseName == request.CourseName);
+            if (course == null)
+            {
+                return new NotFoundObjectResult("Course not found.");
+            }
+
+            // Check if the teacher is assigned to the course
+  
+
+            // Check if the teacher is the assigned user for the course
+            if (course.UserId != teacher.UserId)
+            {
+                return new BadRequestObjectResult("Teacher is not assigned to this course.");
+            }
+            string sanitizedCourseName = request.CourseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+            string currentDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{request.WeekNumber}", "Lectures");
+
+            // Ensure the directory exists
+            Directory.CreateDirectory(currentDir);  // Creates the necessary directories if they don't exist
+
+            // Check if there are any files in the directory (if there is at least one file)
+            var existingFiles = Directory.GetFiles(currentDir);
+            if (existingFiles.Length > 0)
+            {
+                // Delete all files in the directory
+                foreach (var filePath in existingFiles)
+                {
+                    System.IO.File.Delete(filePath);
+                }
+            }
+            return new OkObjectResult($"Lecture successfully deleted.");
+
+        }
+
 
 
 

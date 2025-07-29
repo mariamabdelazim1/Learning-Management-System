@@ -77,5 +77,14 @@ namespace eLearning.API.Controllers
         {
             return await _weekService.GetQuiz(courseName, weekNo);
         }
+
+        [Authorize]
+        [HttpDelete("deleteLecture")]
+        [Authorize(Policy = "TeacherPolicy")] // Only allow Admins
+        public async Task<IActionResult> DeleteLecture([FromBody] DeleteLectureRequest request)
+        {
+
+            return await _weekService.DeleteLecture(request);
+        }
     }
 }

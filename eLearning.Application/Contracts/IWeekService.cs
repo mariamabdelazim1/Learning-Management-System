@@ -21,5 +21,7 @@ namespace eLearning.Application.Contracts
          Task<IActionResult> GetAsmnt(string courseName, int weekNumber);
 
         Task<IActionResult> GetQuiz(string courseName, int weekNumber);
+
+        Task<IActionResult> DeleteLecture(DeleteLectureRequest request);
     }
 }
