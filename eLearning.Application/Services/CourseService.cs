@@ -20,11 +20,13 @@ namespace eLearning.Application.Services
         private readonly IUnitOfWork _unitOfWork;
         private readonly IAuthService _authService;
         private readonly IHttpContextAccessor _httpContextAccessor;
-        public CourseService(IUnitOfWork unitOfWork,IAuthService authService,IHttpContextAccessor httpContextAccessor)
+        private readonly IGetUsersService _getUsersService;
+        public CourseService(IUnitOfWork unitOfWork,IAuthService authService,IHttpContextAccessor httpContextAccessor,IGetUsersService getUsersService)
         {
             _unitOfWork = unitOfWork;
             _authService = authService;
             _httpContextAccessor = httpContextAccessor;
+            _getUsersService = getUsersService;
         }
         public async Task<IActionResult> CreateCourse(CreateCourseRequest request)
         {
@@ -160,6 +162,67 @@ namespace eLearning.Application.Services
             return new OkObjectResult($"Course with id  '{request.CourseId}' deleted successfully");
 
         }
+
+        public async Task<IActionResult> getCoursesRegistered()
+        {
+            // Extract the authorization token from the request header
+            var authorizationHeader = _httpContextAccessor.HttpContext.Request.Headers["Authorization"].ToString();
+
+            var token = _authService.ExtractToken();
+            if (token == null)
+            {
+                return new UnauthorizedObjectResult("Authorization token is missing or malformed.");
+            }
+
+            var username = _authService.ExtractUsernameFromToken(token);
+
+            // Fetch the student by username from GetStudentByUsername method
+            var studentResult = await _getUsersService.GetStudentByUsername(username);
+
+            if (studentResult is NotFoundObjectResult notFound)
+            {
+                return new NotFoundObjectResult($"Student with username '{username}' not found.");
+            }
+
+            var studentDTO = (studentResult as OkObjectResult)?.Value as GetTeacherResponse;  // Extract student data from the response
+
+            if (studentDTO == null)
+            {
+                return new BadRequestObjectResult("Error extracting student information.");
+            }
+
+            // Get the student ID from the returned DTO
+            var studentId = studentDTO.UserId;
+
+            // Retrieve the list of courses the student is enrolled in
+            var enrollmentRepository = _unitOfWork.GetRepository<EnrollmentPivot>();  // Assuming EnrollmentPivot links students to courses
+
+            var enrolledCourses = await enrollmentRepository.Query()
+                .Where(e => e.UserId == studentId)  // Filter by studentId
+                .Include(e => e.Course)  // Include the related Course details
+                .ThenInclude(c => c.user)  // Ensure Course's teacher (user) is included
+                .ToListAsync();
+
+            if (enrolledCourses == null || !enrolledCourses.Any())
+            {
+                return new NotFoundObjectResult("No courses found for this student.");
+            }
+
+            // Map the courses to response DTOs
+            var courseDtos = enrolledCourses.Select(e => new GetCourseResponse
+            {
+                CourseId = e.Course.CourseId,
+                CourseName = e.Course.CourseName,
+                RelatedDepartment = e.Course.RelatedDepartment,
+                // Ensure user (teacher) is not null before accessing
+                TeacherName = e.Course.user != null ? $"{e.Course.user.FirstName} {e.Course.user.LastName}" : "Teacher not assigned"
+            }).ToList();
+
+            return new OkObjectResult(courseDtos);
+        }
+
+
+
 
 
     }

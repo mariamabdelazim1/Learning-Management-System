@@ -11,7 +11,7 @@ namespace eLearning.Domain.Entities
         public int CourseId { get; set; }     
         public string CourseName { get; set; }
         public string RelatedDepartment { get; set; }
-        public int UserId { get; set; }      
+        public int UserId { get; set; }      //teacher id 
 
         public virtual User user { get; set; }    // Navigation Property to Teacher
         public virtual ICollection<EnrollmentPivot>? Enrollments { get; set; }  // Navigation Property to Enrollment

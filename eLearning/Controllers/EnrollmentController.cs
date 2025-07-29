@@ -21,7 +21,7 @@ namespace eLearning.API.Controllers
 
         [Authorize]
         [HttpPost("addEnrollment")]
-        [Authorize(Policy = "AdminPolicy")] // Only allow Admins
+        [Authorize(Policy = "AdminPolicy")] 
         public async Task<IActionResult> AddEnrollment([FromBody] CreateEnrollmentRequest request)
         {
             

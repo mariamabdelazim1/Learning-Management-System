@@ -56,5 +56,12 @@ namespace eLearning.API.Controllers
 
             return await _courseService.DeleteCourse(request);
         }
+
+        [Authorize]
+        [HttpGet("getCoursesRegistered")]
+        public async Task<IActionResult> getCoursesRegistered()
+        {
+            return await _courseService.getCoursesRegistered();
+        }
     }
 }

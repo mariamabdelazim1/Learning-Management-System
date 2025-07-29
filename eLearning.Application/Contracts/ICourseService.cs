@@ -17,5 +17,8 @@ namespace eLearning.Application.Contracts
         Task<IActionResult> UpdateCourse(UpdateCourseRequest request);
 
         Task<IActionResult> DeleteCourse(DeleteCourseRequest request);
+        Task<IActionResult> getCoursesRegistered();
+
+    
     }
 }
