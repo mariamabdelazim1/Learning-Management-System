@@ -126,6 +126,103 @@ namespace eLearning.Application.Services
             }
         }
 
+        public async Task<IActionResult> GetSubmittedAssignment(int courseId, int weekNumber)
+        {
+            // Fetch the student details through GetUserDetails method
+            var studentResult = await _getUsersService.GetUserDetails();
+
+            // Log the entire studentResult to check what it contains
+            Console.WriteLine("studentResult: " + studentResult);
+
+            // Ensure the result is an OkObjectResult (i.e., successful response)
+            if (studentResult is OkObjectResult okResult)
+            {
+                // Log the Value of OkObjectResult to inspect what's inside
+                Console.WriteLine("Value inside OkObjectResult: " + okResult.Value);
+
+                // Now, we need to check if the Value inside okResult is an OkObjectResult again
+                if (okResult.Value is OkObjectResult innerOkResult)
+                {
+                    // Log the inner Value to check what's inside the nested OkObjectResult
+                    Console.WriteLine("Inner Value inside OkObjectResult: " + innerOkResult.Value);
+
+                    // Now, check if the inner Value is of type GetStudentResponse
+                    var student = innerOkResult.Value as GetStudentResponse;
+
+                    if (student == null)
+                    {
+                        Console.WriteLine("i better not show2");
+                        return new UnauthorizedObjectResult("Student not found.");
+                    }
+
+                    // Proceed with the rest of the logic
+                    var courseRepository = _unitOfWork.GetRepository<Course>();
+                    var course = await courseRepository.GetAsync(c => c.CourseId == courseId);
+
+                    if (course == null)
+                    {
+                        return new NotFoundObjectResult("Course not found.");
+                    }
+
+                    var enrollmentRepository = _unitOfWork.GetRepository<EnrollmentPivot>();
+                    var enrollment = await enrollmentRepository.GetAsync(e => e.UserId == student.UserId && e.CourseId == course.CourseId);
+
+                    if (enrollment == null)
+                    {
+                        return new BadRequestObjectResult("Student is not enrolled in this course.");
+                    }
+
+                    string sanitizedCourseName = course.CourseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+                    string submitAssignmentDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Submit Assignment", $"{student.UserId}");
+
+                    // Check if the directory exists
+                    if (!Directory.Exists(submitAssignmentDir))
+                    {
+                        // If the directory doesn't exist, log the error and return a message
+                        Console.WriteLine($"Directory not found: {submitAssignmentDir}");
+                        return new NotFoundObjectResult("Assignment directory not found.");
+                    }
+
+                    // List all files in the directory (if any)
+                    var files = Directory.GetFiles(submitAssignmentDir);
+
+                    // Check if there are any files in the directory
+                    if (files.Length == 0)
+                    {
+                        // If no files are found, return a NotFoundObjectResult
+                        return new NotFoundObjectResult("No assignment files found for the student.");
+                    }
+
+                    // Take the first file in the directory
+                    string assignmentFilePath = files[0];
+
+                    // Return the file path
+                    return new OkObjectResult($"Assignment file path: {assignmentFilePath}");
+                }
+                else
+                {
+                    Console.WriteLine("Unexpected Value type inside OkObjectResult.");
+                    return new UnauthorizedObjectResult("Student not found.");
+                }
+            }
+            else
+            {
+                // If studentResult is not OkObjectResult, log the issue
+                Console.WriteLine("Unexpected result type: " + studentResult.GetType());
+                return new UnauthorizedObjectResult("Student not found.");
+            }
+        }
+
+
+
+
+
+
+
+
+
+
+
 
     }
 }

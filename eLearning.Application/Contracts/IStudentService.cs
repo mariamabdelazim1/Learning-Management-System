@@ -11,5 +11,7 @@ namespace eLearning.Application.Contracts
     public interface IStudentService
     {
          Task<IActionResult> SubmitAssignment(FileRequest file);
+
+        Task<IActionResult> GetSubmittedAssignment( int courseId, int weekNumber);
     }
 }

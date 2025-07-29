@@ -137,11 +137,14 @@ namespace eLearning.Application.Services
             var admin = await userRepository.Query()
                 .OfType<Student>()
                 .FirstOrDefaultAsync(t => t.Username == username);
+            Console.WriteLine(admin);
 
-            if (admin == null)
+
+            if (admin == null) {
+                Console.WriteLine("hi from if");
                 return new NotFoundObjectResult($"Student with username '{username}' not found.");
-
-            var dto = new GetTeacherResponse
+            }
+            var dto = new GetStudentResponse
             {
                 UserId = admin.UserId,
                 Username = admin.Username,
@@ -153,7 +156,7 @@ namespace eLearning.Application.Services
                 CreatedAt = admin.CreatedAt,
                 UpdatedAt = admin.UpdatedAt
             };
-
+            Console.WriteLine("hi b4 return");
             return new OkObjectResult(dto);
         }
         public async Task<IActionResult> GetUserDetails()
@@ -168,8 +171,12 @@ namespace eLearning.Application.Services
             }
 
             var username = _authService.ExtractUsernameFromToken(token);
+            Console.WriteLine(username);
             var role = _authService.ExtractRoleFromToken(token);
+            Console.WriteLine(role);
+
             IActionResult dto;
+            Console.WriteLine("hi");
             if (role == UserRole.Admin.ToString())
             {
                  dto = await GetAdminByUsername(username);
@@ -180,7 +187,9 @@ namespace eLearning.Application.Services
             }
             else
             {
-                 dto = await GetStudentByUsername(username);
+                Console.WriteLine("hi");
+                dto = await GetStudentByUsername(username);
+                Console.WriteLine(dto);
             }
             if (dto == null)
             {

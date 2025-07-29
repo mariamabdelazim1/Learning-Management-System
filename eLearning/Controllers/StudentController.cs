@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using eLearning.Application.Contracts;
+using eLearning.Application.Services;
 
 namespace eLearning.API.Controllers
 {
@@ -19,13 +20,22 @@ namespace eLearning.API.Controllers
         }
 
 
-        [HttpPost("submitLecture")]
+        [HttpPost("submitAssignment")]
         [Authorize(Policy = "StudentPolicy")] 
-        public async Task<IActionResult> SubmitLecture([FromForm] FileRequest file)
+        public async Task<IActionResult> SubmitAssignment([FromForm] FileRequest file)
         {
             //Call the service to handle the file upload
             return await _studentService.SubmitAssignment(file);
 
+        }
+
+        [Authorize]
+        [HttpGet("getSubmittedAssignment/{courseId}/{weekNumber}")]
+        [Authorize(Policy = "StudentPolicy")]
+
+        public async Task<IActionResult> GetSubmittedAssignment( int courseId, int weekNumber)
+        {
+            return await _studentService.GetSubmittedAssignment( courseId, weekNumber);
         }
     }
 }
