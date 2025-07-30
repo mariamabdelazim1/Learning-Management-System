@@ -55,5 +55,14 @@ namespace eLearning.API.Controllers
         {
             return await _studentService.GetSubmittedQuiz(courseId, weekNumber);
         }
+
+        [Authorize]
+        [HttpDelete("deleteSubmittedAsmnt")]
+        [Authorize(Policy = "StudentPolicy")] // Only allow Admins
+        public async Task<IActionResult> DeleteSubmittedAsmnt(DeleteLectureRequest request)
+        {
+
+            return await _studentService.DeleteSubmittedAsmnt(request);
+        }
     }
 }

@@ -16,5 +16,7 @@ namespace eLearning.Application.Contracts
 
         Task<IActionResult> SubmitQuiz(FileRequest file);
         Task<IActionResult> GetSubmittedQuiz(int courseId, int weekNumber);
+
+         Task<IActionResult> DeleteSubmittedAsmnt(DeleteLectureRequest request);
     }
 }

@@ -614,6 +614,124 @@ namespace eLearning.Application.Services
             }
         }
 
+        public async Task<IActionResult> DeleteSubmittedAsmnt(DeleteLectureRequest request)
+        {
+            // Check if the weekNumber is valid
+            if (request.WeekNumber < 1 || request.WeekNumber > 16)
+            {
+                return new BadRequestObjectResult("Week number must be between 1 and 16.");
+            }
+
+            var authorizationHeader = _httpContextAccessor.HttpContext.Request.Headers["Authorization"].ToString();
+
+            var token = _authService.ExtractToken();
+            if (token == null)
+            {
+                return new UnauthorizedObjectResult("Authorization token is missing or malformed.");
+            }
+
+            var username = _authService.ExtractUsernameFromToken(token);
+
+            // Retrieve the student by username
+            var studentResult = await _getUsersService.GetStudentByUsername(username);
+
+            // Check if studentResult is a valid response
+            if (studentResult is NotFoundObjectResult)
+            {
+                return new UnauthorizedObjectResult("Student not found.");
+            }
+
+            // Extract the student data from the result
+            var student = (studentResult as OkObjectResult)?.Value as GetStudentResponse;
+
+            if (student == null)
+            {
+                return new UnauthorizedObjectResult("Student not found.");
+            }
+
+            // Check if the course exists
+            var courseRepository = _unitOfWork.GetRepository<Course>();
+            var course = await courseRepository.GetAsync(c => c.CourseName == request.CourseName);
+            if (course == null)
+            {
+                return new NotFoundObjectResult("Course not found.");
+            }
+
+            // Check if the student is enrolled in the course
+            var enrollmentRepository = _unitOfWork.GetRepository<EnrollmentPivot>();
+            var enrollment = await enrollmentRepository.GetAsync(e => e.UserId == student.UserId && e.CourseId == course.CourseId);
+
+            if (enrollment == null)
+            {
+                return new BadRequestObjectResult("Student is not enrolled in this course.");
+            }
+
+            // Directory where the student's submitted assignments are stored
+            string sanitizedCourseName = request.CourseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+            string submitAssignmentDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{request.WeekNumber}", "Submit Assignment", $"{student.UserId}");
+
+            try
+            {
+                // Ensure the directory exists
+                Console.WriteLine($"Checking submitAssignmentDir: {submitAssignmentDir}");
+                if (!Directory.Exists(submitAssignmentDir))
+                {
+                    Console.WriteLine($"Directory does not exist: {submitAssignmentDir}");
+                    return new NotFoundObjectResult("No submitted assignments found for this week.");
+                }
+
+                // Check if there are any files in the directory
+                var existingFiles = Directory.GetFiles(submitAssignmentDir, "*", SearchOption.AllDirectories);
+                Console.WriteLine($"Assignment files in {submitAssignmentDir}: {string.Join(", ", existingFiles)}");
+
+                if (existingFiles.Length > 0)
+                {
+                    // Delete all files in the directory with retry logic
+                    int retries = 3;
+                    foreach (var filePath in existingFiles)
+                    {
+                        bool fileDeleted = false;
+                        for (int i = 0; i < retries && !fileDeleted; i++)
+                        {
+                            try
+                            {
+                                System.IO.File.Delete(filePath);
+                                fileDeleted = true;
+                                Console.WriteLine($"Deleted file: {filePath}");
+                            }
+                            catch (IOException ex)
+                            {
+                                Console.WriteLine($"Retry {i + 1}/{retries} - Error deleting file {filePath}: {ex.Message}");
+                                if (i < retries - 1) await Task.Delay(100); // Wait before retrying
+                            }
+                        }
+
+                        if (!fileDeleted)
+                        {
+                            Console.WriteLine($"Failed to delete file {filePath} after {retries} attempts.");
+                            // Continue deleting other files
+                        }
+                    }
+                }
+                else
+                {
+                    Console.WriteLine($"No files found in {submitAssignmentDir}");
+                }
+
+                return new OkObjectResult("Submitted assignments successfully deleted.");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Error accessing directory {submitAssignmentDir}: {ex.Message}");
+                return new BadRequestObjectResult($"Error accessing assignment directory: {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Unexpected error: {ex.Message}");
+                return new BadRequestObjectResult($"Unexpected error while deleting assignments: {ex.Message}");
+            }
+        }
+
 
 
 
