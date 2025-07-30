@@ -6,6 +6,7 @@ using eLearning.Domain.Interfaces.UnitOfWorkInterfaces;
 using eLearning.Domain.Interfaces.UtilityInterfaces.FileHandlerInterfaces;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -46,28 +47,19 @@ namespace eLearning.Application.Services
             // Fetch the student by username from GetStudentByUsername method
             var studentResult = await _getUsersService.GetStudentByUsername(username);
 
-            // Log the studentResult to check what it contains
-            Console.WriteLine("studentResult: " + studentResult);  // Log entire studentResult
-
-            // Ensure the result is an OkObjectResult (i.e., successful response)
             if (studentResult is OkObjectResult okResult)
             {
-                // Log the Value of OkObjectResult to inspect what's inside
-                Console.WriteLine("Value inside OkObjectResult: " + okResult.Value);  // Log the value inside OkObjectResult
+                // Extract student data from the result
+                var student = okResult.Value as GetStudentResponse;
 
-                // Extract the student data from the result
-                var student = okResult.Value as GetStudentResponse;  // Cast directly to GetStudentResponse
-
-                // If student is null, return unauthorized error
                 if (student == null)
                 {
-                    Console.WriteLine("Student is null.");
                     return new UnauthorizedObjectResult("Student not found.");
                 }
 
                 // Get the Course Name and Week Number from the request
-                string courseName = file.CourseName;  // Course Name from the request
-                int weekNumber = file.WeekNumber;    // Week Number from the request
+                string courseName = file.CourseName;
+                int weekNumber = file.WeekNumber;
 
                 // Validate that weekNumber is between 1 and 16 (inclusive)
                 if (weekNumber < 1 || weekNumber > 16)
@@ -85,7 +77,7 @@ namespace eLearning.Application.Services
                 }
 
                 // Check if the student is enrolled in the course
-                var enrollmentRepository = _unitOfWork.GetRepository<EnrollmentPivot>(); // Assuming EnrollmentPivot links students to courses
+                var enrollmentRepository = _unitOfWork.GetRepository<EnrollmentPivot>();
                 var enrollment = await enrollmentRepository.GetAsync(e => e.UserId == student.UserId && e.CourseId == course.CourseId);
 
                 if (enrollment == null)
@@ -103,23 +95,115 @@ namespace eLearning.Application.Services
                     return new BadRequestObjectResult("File name is required.");
                 }
 
+                // Directory where the assignment and quiz are uploaded
+                string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+                string weekDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}");
+                string submitAssignmentDir = Path.Combine(weekDir, "Submit Assignment", $"{student.UserId}");
+                string submitQuizDir = Path.Combine(weekDir, "Submit Quiz", $"{student.UserId}");
+                string levelMarkerDir = Path.Combine(weekDir, $"{student.UserId}");
+
+                // Ensure the directories exist
                 try
                 {
-                    // Sanitize the course name for use in directory structure (replace spaces and slashes)
-                    string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+                    Console.WriteLine($"Creating weekDir: {weekDir}");
+                    Directory.CreateDirectory(weekDir);
+                    Console.WriteLine($"Creating submitAssignmentDir: {submitAssignmentDir}");
+                    Directory.CreateDirectory(submitAssignmentDir);
+                    Console.WriteLine($"Creating submitQuizDir: {submitQuizDir}");
+                    Directory.CreateDirectory(submitQuizDir);
+                    Console.WriteLine($"Creating levelMarkerDir: {levelMarkerDir}");
+                    Directory.CreateDirectory(levelMarkerDir);
+                }
+                catch (IOException ex)
+                {
+                    Console.WriteLine($"Error creating directories: {ex.Message}");
+                    return new BadRequestObjectResult($"Error creating directories: {ex.Message}");
+                }
 
-                    // Define the directory where the assignment will be uploaded (in the "Submit Assignment" folder)
-                    // The directory path will be unique to each student (using UserId)
-                    string submitAssignmentDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Submit Assignment", $"{student.UserId}");
+                // Define the full path for the new file
+                string newFilePath = Path.Combine(submitAssignmentDir, file.FileName);
 
-                    // Ensure the directory exists for the student
-                    Directory.CreateDirectory(submitAssignmentDir);  // Creates the necessary directories if they don't exist
+                // Define the path for the level increment marker file
+                string levelMarkerFile = Path.Combine(levelMarkerDir, "level_incremented.txt");
 
-                    // Define the full path for the new file
-                    string newFilePath = Path.Combine(submitAssignmentDir, file.FileName);
-
+                try
+                {
                     // Call FileHandler to upload the new file
                     await _fileHandler.UploadAsync(file.File, submitAssignmentDir);
+
+                    // Check if both the assignment and quiz have been submitted
+                    bool assignmentUploaded;
+                    bool quizUploaded;
+                    try
+                    {
+                        var assignmentFiles = Directory.GetFiles(submitAssignmentDir, "*", SearchOption.AllDirectories);
+                        assignmentUploaded = assignmentFiles.Any();
+                        Console.WriteLine($"Assignment files in {submitAssignmentDir}: {string.Join(", ", assignmentFiles)}");
+
+                        var quizFiles = Directory.GetFiles(submitQuizDir, "*", SearchOption.AllDirectories);
+                        quizUploaded = quizFiles.Any();
+                        Console.WriteLine($"Quiz files in {submitQuizDir}: {string.Join(", ", quizFiles)}");
+                    }
+                    catch (IOException ex)
+                    {
+                        Console.WriteLine($"Error checking files: {ex.Message}");
+                        assignmentUploaded = false;
+                        quizUploaded = false;
+                    }
+
+                    // Debugging: Check if the files exist
+                    Console.WriteLine($"Assignment Uploaded: {assignmentUploaded}, Quiz Uploaded: {quizUploaded}");
+                    Console.WriteLine($"Level marker file exists: {File.Exists(levelMarkerFile)}");
+
+                    // If both assignment and quiz are submitted, increment student's level if not already incremented
+                    if (assignmentUploaded && quizUploaded)
+                    {
+                        // Check if the level has already been incremented for this week
+                        if (!File.Exists(levelMarkerFile))
+                        {
+                            // Find the Student entity directly
+                            var studentEntity = await _unitOfWork.GetDbContext().Set<Student>().FindAsync(student.UserId);
+
+                            if (studentEntity != null)
+                            {
+                                Console.WriteLine($"Current Level: {studentEntity.Level}");
+                                studentEntity.Level += 1;
+                                Console.WriteLine($"New Level: {studentEntity.Level}");
+
+                                try
+                                {
+                                    await _unitOfWork.SaveAsync();
+                                    Console.WriteLine("Level incremented and changes saved.");
+
+                                    // Create a marker file to indicate the level has been incremented
+                                    await File.WriteAllTextAsync(levelMarkerFile, $"Level incremented for UserId: {student.UserId}, Course: {courseName}, Week: {weekNumber} on {DateTime.UtcNow}");
+                                    Console.WriteLine($"Created level marker file: {levelMarkerFile}");
+                                }
+                                catch (IOException ex)
+                                {
+                                    Console.WriteLine($"Error creating level marker file: {ex.Message}");
+                                    // Continue despite marker file error, as level is already incremented
+                                }
+                                catch (Exception ex)
+                                {
+                                    Console.WriteLine($"Error saving to database: {ex.Message}");
+                                    return new BadRequestObjectResult($"Error saving level increment: {ex.Message}");
+                                }
+                            }
+                            else
+                            {
+                                Console.WriteLine("Student entity not found.");
+                            }
+                        }
+                        else
+                        {
+                            Console.WriteLine($"Level already incremented for UserId: {student.UserId}, Course: {courseName}, Week: {weekNumber}");
+                        }
+                    }
+                    else
+                    {
+                        Console.WriteLine($"Level not incremented: AssignmentUploaded={assignmentUploaded}, QuizUploaded={quizUploaded}");
+                    }
 
                     // Return the file path after successful upload
                     return new OkObjectResult($"Assignment submitted successfully. File path: {newFilePath}");
@@ -127,16 +211,20 @@ namespace eLearning.Application.Services
                 catch (Exception ex)
                 {
                     // Handle any errors during file upload
+                    Console.WriteLine($"Error during file upload: {ex.Message}");
                     return new BadRequestObjectResult($"Error while uploading the file: {ex.Message}");
                 }
             }
             else
             {
-                // If studentResult is not OkObjectResult, log the issue
-                Console.WriteLine("Unexpected result type: " + studentResult.GetType());
                 return new UnauthorizedObjectResult("Student not found.");
             }
         }
+
+
+
+
+
 
 
 
@@ -243,28 +331,19 @@ namespace eLearning.Application.Services
             // Fetch the student by username from GetStudentByUsername method
             var studentResult = await _getUsersService.GetStudentByUsername(username);
 
-            // Log the studentResult to check what it contains
-            Console.WriteLine("studentResult: " + studentResult);  // Log entire studentResult
-
-            // Ensure the result is an OkObjectResult (i.e., successful response)
             if (studentResult is OkObjectResult okResult)
             {
-                // Log the Value of OkObjectResult to inspect what's inside
-                Console.WriteLine("Value inside OkObjectResult: " + okResult.Value);  // Log the value inside OkObjectResult
+                // Extract student data from the result
+                var student = okResult.Value as GetStudentResponse;
 
-                // Extract the student data from the result
-                var student = okResult.Value as GetStudentResponse;  // Cast directly to GetStudentResponse
-
-                // If student is null, return unauthorized error
                 if (student == null)
                 {
-                    Console.WriteLine("Student is null.");
                     return new UnauthorizedObjectResult("Student not found.");
                 }
 
                 // Get the Course Name and Week Number from the request
-                string courseName = file.CourseName;  // Course Name from the request
-                int weekNumber = file.WeekNumber;    // Week Number from the request
+                string courseName = file.CourseName;
+                int weekNumber = file.WeekNumber;
 
                 // Validate that weekNumber is between 1 and 16 (inclusive)
                 if (weekNumber < 1 || weekNumber > 16)
@@ -282,7 +361,7 @@ namespace eLearning.Application.Services
                 }
 
                 // Check if the student is enrolled in the course
-                var enrollmentRepository = _unitOfWork.GetRepository<EnrollmentPivot>(); // Assuming EnrollmentPivot links students to courses
+                var enrollmentRepository = _unitOfWork.GetRepository<EnrollmentPivot>();
                 var enrollment = await enrollmentRepository.GetAsync(e => e.UserId == student.UserId && e.CourseId == course.CourseId);
 
                 if (enrollment == null)
@@ -300,23 +379,135 @@ namespace eLearning.Application.Services
                     return new BadRequestObjectResult("File name is required.");
                 }
 
+                // Directory where the assignment and quiz are uploaded
+                string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+                string weekDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}");
+                string submitAssignmentDir = Path.Combine(weekDir, "Submit Assignment", $"{student.UserId}");
+                string submitQuizDir = Path.Combine(weekDir, "Submit Quiz", $"{student.UserId}");
+                string levelMarkerDir = Path.Combine(weekDir, $"{student.UserId}");
+
+                // Ensure the directories exist
                 try
                 {
-                    // Sanitize the course name for use in directory structure (replace spaces and slashes)
-                    string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+                    Console.WriteLine($"Creating weekDir: {weekDir}");
+                    Directory.CreateDirectory(weekDir);
+                    Console.WriteLine($"Creating submitAssignmentDir: {submitAssignmentDir}");
+                    Directory.CreateDirectory(submitAssignmentDir);
+                    Console.WriteLine($"Creating submitQuizDir: {submitQuizDir}");
+                    Directory.CreateDirectory(submitQuizDir);
+                    Console.WriteLine($"Creating levelMarkerDir: {levelMarkerDir}");
+                    Directory.CreateDirectory(levelMarkerDir);
+                }
+                catch (IOException ex)
+                {
+                    Console.WriteLine($"Error creating directories: {ex.Message}");
+                    return new BadRequestObjectResult($"Error creating directories: {ex.Message}");
+                }
 
-                    // Define the directory where the assignment will be uploaded (in the "Submit Assignment" folder)
-                    // The directory path will be unique to each student (using UserId)
-                    string submitAssignmentDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Submit Quiz", $"{student.UserId}");
+                // Define the full path for the new file
+                string newFilePath = Path.Combine(submitQuizDir, file.FileName);
 
-                    // Ensure the directory exists for the student
-                    Directory.CreateDirectory(submitAssignmentDir);  // Creates the necessary directories if they don't exist
+                // Define the path for the level increment marker file
+                string levelMarkerFile = Path.Combine(levelMarkerDir, "level_incremented.txt");
 
-                    // Define the full path for the new file
-                    string newFilePath = Path.Combine(submitAssignmentDir, file.FileName);
-
+                try
+                {
                     // Call FileHandler to upload the new file
-                    await _fileHandler.UploadAsync(file.File, submitAssignmentDir);
+                    await _fileHandler.UploadAsync(file.File, submitQuizDir);
+
+                    // Check if both the assignment and quiz have been submitted
+                    bool assignmentUploaded;
+                    bool quizUploaded;
+                    try
+                    {
+                        var assignmentFiles = Directory.GetFiles(submitAssignmentDir, "*", SearchOption.AllDirectories);
+                        assignmentUploaded = assignmentFiles.Any();
+                        Console.WriteLine($"Assignment files in {submitAssignmentDir}: {string.Join(", ", assignmentFiles)}");
+
+                        var quizFiles = Directory.GetFiles(submitQuizDir, "*", SearchOption.AllDirectories);
+                        quizUploaded = quizFiles.Any();
+                        Console.WriteLine($"Quiz files in {submitQuizDir}: {string.Join(", ", quizFiles)}");
+                    }
+                    catch (IOException ex)
+                    {
+                        Console.WriteLine($"Error checking files: {ex.Message}");
+                        assignmentUploaded = false;
+                        quizUploaded = false;
+                    }
+
+                    // Debugging: Check if the files exist
+                    Console.WriteLine($"Assignment Uploaded: {assignmentUploaded}, Quiz Uploaded: {quizUploaded}");
+                    Console.WriteLine($"Level marker file exists: {File.Exists(levelMarkerFile)}");
+
+                    // If both assignment and quiz are submitted, increment student's level if not already incremented
+                    if (assignmentUploaded && quizUploaded)
+                    {
+                        // Check if the level has already been incremented for this week
+                        if (!File.Exists(levelMarkerFile))
+                        {
+                            // Find the Student entity directly
+                            var studentEntity = await _unitOfWork.GetDbContext().Set<Student>().FindAsync(student.UserId);
+
+                            if (studentEntity != null)
+                            {
+                                Console.WriteLine($"Current Level: {studentEntity.Level}");
+                                studentEntity.Level += 1;
+                                Console.WriteLine($"New Level: {studentEntity.Level}");
+
+                                try
+                                {
+                                    await _unitOfWork.SaveAsync();
+                                    Console.WriteLine("Level incremented and changes saved.");
+
+                                    // Create a marker file to indicate the level has been incremented
+                                    int retries = 3;
+                                    bool markerFileCreated = false;
+                                    for (int i = 0; i < retries && !markerFileCreated; i++)
+                                    {
+                                        try
+                                        {
+                                            await File.WriteAllTextAsync(levelMarkerFile, $"Level incremented for UserId: {student.UserId}, Course: {courseName}, Week: {weekNumber} on {DateTime.UtcNow}");
+                                            markerFileCreated = true;
+                                            Console.WriteLine($"Created level marker file: {levelMarkerFile}");
+                                        }
+                                        catch (IOException ex)
+                                        {
+                                            Console.WriteLine($"Retry {i + 1}/{retries} - Error creating level marker file: {ex.Message}");
+                                            if (i < retries - 1) await Task.Delay(100); // Wait before retrying
+                                        }
+                                    }
+
+                                    if (!markerFileCreated)
+                                    {
+                                        Console.WriteLine($"Failed to create level marker file after {retries} attempts.");
+                                        // Optionally, notify an admin or log for further investigation
+                                    }
+                                }
+                                catch (IOException ex)
+                                {
+                                    Console.WriteLine($"Error creating level marker file: {ex.Message}");
+                                    // Continue despite marker file error, as level is already incremented
+                                }
+                                catch (Exception ex)
+                                {
+                                    Console.WriteLine($"Error saving to database: {ex.Message}");
+                                    return new BadRequestObjectResult($"Error saving level increment: {ex.Message}");
+                                }
+                            }
+                            else
+                            {
+                                Console.WriteLine("Student entity not found.");
+                            }
+                        }
+                        else
+                        {
+                            Console.WriteLine($"Level already incremented for UserId: {student.UserId}, Course: {courseName}, Week: {weekNumber}");
+                        }
+                    }
+                    else
+                    {
+                        Console.WriteLine($"Level not incremented: AssignmentUploaded={assignmentUploaded}, QuizUploaded={quizUploaded}");
+                    }
 
                     // Return the file path after successful upload
                     return new OkObjectResult($"Quiz submitted successfully. File path: {newFilePath}");
@@ -324,16 +515,17 @@ namespace eLearning.Application.Services
                 catch (Exception ex)
                 {
                     // Handle any errors during file upload
+                    Console.WriteLine($"Error during file upload: {ex.Message}");
                     return new BadRequestObjectResult($"Error while uploading the file: {ex.Message}");
                 }
             }
             else
             {
-                // If studentResult is not OkObjectResult, log the issue
-                Console.WriteLine("Unexpected result type: " + studentResult.GetType());
                 return new UnauthorizedObjectResult("Student not found.");
             }
         }
+
+
 
         public async Task<IActionResult> GetSubmittedQuiz(int courseId, int weekNumber)
         {

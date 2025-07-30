@@ -2,6 +2,7 @@
 using eLearning.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 
 namespace eLearning.Infrastructure.UnitOfWork
 {
@@ -19,6 +20,11 @@ namespace eLearning.Infrastructure.UnitOfWork
             //_httpContextAccessor = httpContextAccessor ?? throw new ArgumentNullException(nameof(httpContextAccessor));
 
            // SetUserContext();
+        }
+        
+        public DbContext GetDbContext()
+        {
+            return _context;
         }
 
         /*private void SetUserContext()
