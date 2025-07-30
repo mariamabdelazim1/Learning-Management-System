@@ -18,5 +18,9 @@ namespace eLearning.Application.DTOs.Responses
         public UserRole Role { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.Now;
         public DateTime UpdatedAt { get; set; } = DateTime.Now;
+        public int Level { get; set; }
+
+        // Foreign key to Leaderboard
+        public int? LeaderboardId { get; set; }
     }
 }

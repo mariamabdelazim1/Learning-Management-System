@@ -61,5 +61,14 @@ namespace eLearning.API.Controllers
             return await _getUsersService.GetAdminByUsername(username);
         }
 
+        [Authorize]
+        [HttpGet("getStudents")]
+        [Authorize(Policy = "AdminPolicy")] // Only allow Admins
+        public async Task<IActionResult> GetStudents()
+        {
+
+            return await _getUsersService.GetStudents();
+        }
+
     }
 }

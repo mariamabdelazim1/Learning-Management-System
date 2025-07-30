@@ -130,6 +130,32 @@ namespace eLearning.Application.Services
         }
 
 
+        public async Task<IActionResult> GetStudents()
+        {
+            var userRepository = _unitOfWork.GetRepository<User>();
+            var teachers = await userRepository.Query()
+                .OfType<Student>()
+                .ToListAsync();
+
+            var teacherDtos = teachers.Select(t => new GetStudentResponse
+            {
+                UserId = t.UserId,
+                Username = t.Username,
+                Email = t.Email,
+                PhoneNo = t.PhoneNo,
+                FirstName = t.FirstName,
+                LastName = t.LastName,
+                Role = t.Role,
+                CreatedAt = t.CreatedAt,
+                UpdatedAt = t.UpdatedAt,
+                Level = t.Level,
+                LeaderboardId = t.LeaderboardId
+
+            });
+
+
+            return new OkObjectResult(teacherDtos);
+        }
         public async Task<IActionResult> GetStudentByUsername(string username)
         {
             var userRepository = _unitOfWork.GetRepository<User>();
@@ -154,7 +180,9 @@ namespace eLearning.Application.Services
                 LastName = admin.LastName,
                 Role = admin.Role,
                 CreatedAt = admin.CreatedAt,
-                UpdatedAt = admin.UpdatedAt
+                UpdatedAt = admin.UpdatedAt,
+                Level = admin.Level,
+                LeaderboardId = admin.LeaderboardId
             };
             Console.WriteLine("hi b4 return");
             return new OkObjectResult(dto);
