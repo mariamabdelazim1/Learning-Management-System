@@ -10,5 +10,7 @@ namespace eLearning.Application.Contracts
     public interface ILeaderboardService
     {
         Task<IActionResult> GetLeaderboard();
+
+        Task<IActionResult> ResetLeaderboard();
     }
 }

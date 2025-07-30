@@ -42,5 +42,38 @@ namespace eLearning.Application.Services
 
             return new OkObjectResult(leaderboardData);
         }
+
+        public async Task<IActionResult> ResetLeaderboard()
+        {
+            using var transaction = await _unitOfWork.GetDbContext().Database.BeginTransactionAsync();
+            try
+            {
+                // Clear all existing entries for the global leaderboard (LeaderboardId = 1)
+                var existingLeaderboardStudents = await _unitOfWork.GetDbContext().Set<LeaderboardStudent>()
+                    .Where(ls => ls.LeaderboardId == 1)
+                    .ToListAsync();
+
+                if (existingLeaderboardStudents.Any())
+                {
+                    _unitOfWork.GetDbContext().Set<LeaderboardStudent>().RemoveRange(existingLeaderboardStudents);
+                    await _unitOfWork.SaveAsync();
+                    Console.WriteLine("Leaderboard reset successfully. All entries removed.");
+                }
+                else
+                {
+                    Console.WriteLine("No entries found to reset in the leaderboard.");
+                }
+
+                // Commit the transaction
+                await transaction.CommitAsync();
+                return new OkObjectResult("Leaderboard has been reset successfully.");
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                Console.WriteLine($"Error resetting leaderboard: {ex.Message}");
+                return new BadRequestObjectResult("Error resetting leaderboard.");
+            }
+        }
     }
 }
