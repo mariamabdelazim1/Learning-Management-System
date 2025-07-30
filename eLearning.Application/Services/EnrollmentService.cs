@@ -128,6 +128,57 @@ namespace eLearning.Application.Services
             return new OkObjectResult("User Grade updated successfully!");
         }
 
+        public async Task<IActionResult> GetStudentsEnrolledCourse(string courseName)
+        {
+            var enrollmentRepository = _unitOfWork.GetRepository<EnrollmentPivot>();
+            var courseRepository = _unitOfWork.GetRepository<Course>();  // Repository to get course details
+            var studentRepository = _unitOfWork.GetRepository<Student>(); // Repository to get student details
+
+            // Query to get the course by name
+            var course = await courseRepository.Query()
+                .FirstOrDefaultAsync(c => c.CourseName == courseName);  // Filter by course name
+
+            if (course == null)
+            {
+                return new NotFoundObjectResult("Course not found.");
+            }
+
+            // Query to get all enrollments for the specific course
+            var enrollments = await enrollmentRepository.Query()
+                .Where(e => e.CourseId == course.CourseId)  // Filter by courseId
+                .Include(e => e.user)  // Include user details (Student)
+                .Include(e => e.Course)  // Include course details
+                .ToListAsync();
+
+            // Check if there are any enrollments
+            if (enrollments == null || !enrollments.Any())
+            {
+                return new NotFoundObjectResult("No students are enrolled in this course.");
+            }
+
+            // Map the enrollments to GetStudentResponse
+            var enrolledStudents = enrollments.Select(e => new GetStudentResponse
+            {
+                UserId = e.user.UserId,
+                FirstName = e.user.FirstName,
+                LastName = e.user.LastName,
+                Email = e.user.Email,
+                PhoneNo = e.user.PhoneNo,
+                Username = e.user.Username,
+                Role = e.user.Role,  // Assuming the Role is defined in the User entity
+                CreatedAt = e.user.CreatedAt,
+                UpdatedAt = e.user.UpdatedAt,
+                Level = e.user is Student student ? student.Level : 0,  // Access Level from Student entity
+                LeaderboardId = e.user is Student studentWithLeaderboard ? studentWithLeaderboard.LeaderboardId : null  // Access LeaderboardId from Student entity
+            }).ToList();
+
+            // Return the list of students enrolled in the course
+            return new OkObjectResult(enrolledStudents);
+        }
+
+
+
+
 
 
 

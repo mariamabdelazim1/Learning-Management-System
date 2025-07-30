@@ -55,6 +55,13 @@ namespace eLearning.API.Controllers
             return await _enrollmentService.UpdateGrade(request);
         }
 
+        [Authorize]
+        [Authorize(Roles = "Admin,Teacher")]
+        [HttpGet("getStudentsEnrolledCourse/{courseName}")]
+        public async Task<IActionResult> GetStudentsEnrolledCourse(string courseName)
+        {
+            return await _enrollmentService.GetStudentsEnrolledCourse(courseName);
+        }
 
     }
 }

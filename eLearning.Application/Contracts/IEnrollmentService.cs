@@ -16,6 +16,7 @@ namespace eLearning.Application.Contracts
         Task<IActionResult> UnenrollStudent(UnenrollStudentRequest request);
 
         Task<IActionResult> UpdateGrade(UpdateGradeRequest request);
+        Task<IActionResult> GetStudentsEnrolledCourse(string courseName);
 
 
     }
