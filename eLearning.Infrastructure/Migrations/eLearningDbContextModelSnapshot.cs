@@ -90,6 +90,32 @@ namespace eLearning.Infrastructure.Migrations
                     b.ToTable("Leaderboards");
                 });
 
+            modelBuilder.Entity("eLearning.Domain.Entities.LeaderboardStudent", b =>
+                {
+                    b.Property<int>("LeaderboardStudentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("LeaderboardStudentId"));
+
+                    b.Property<int>("LeaderboardId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int");
+
+                    b.HasKey("LeaderboardStudentId");
+
+                    b.HasIndex("LeaderboardId");
+
+                    b.HasIndex("StudentId");
+
+                    b.ToTable("LeaderboardStudents");
+                });
+
             modelBuilder.Entity("eLearning.Domain.Entities.User", b =>
                 {
                     b.Property<int>("UserId")
@@ -237,6 +263,25 @@ namespace eLearning.Infrastructure.Migrations
                     b.Navigation("Course");
 
                     b.Navigation("user");
+                });
+
+            modelBuilder.Entity("eLearning.Domain.Entities.LeaderboardStudent", b =>
+                {
+                    b.HasOne("eLearning.Domain.Entities.Leaderboard", "Leaderboard")
+                        .WithMany()
+                        .HasForeignKey("LeaderboardId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("eLearning.Domain.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Leaderboard");
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("eLearning.Domain.Entities.Week", b =>

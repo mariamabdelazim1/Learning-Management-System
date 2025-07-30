@@ -1,0 +1,54 @@
+Online Learning Management System (LMS)
+Description:
+
+Develop a simple learning management system where instructors can create courses and students can enroll, take quizzes, and track progress.
+
+The backend will use .NET Core API to manage courses, students, and quizzes.
+
+The frontend will be powered by angular for dynamic course pages, student dashboards, and quizzes.
+
+Business Rules:
+1. Users have first name , last name, phone no.,email username and password.
+
+2. Users can be teachers, students or admins.
+
+3. Students have studentID and level , teachers have teacherID , admins have adminID.
+
+4. Courses have courseID , course name , relatedDepartment,week.(1 course has many weeks)
+
+5. Each week has lecture , quiz , assignment
+
+6. Many Students can enroll in many courses.
+
+7. Teachers teach many courses (1 to many).
+
+8. Admins can add or delete courses.
+
+9. Teachers can post assignments , lectures and quizzes to the course and add students grade in that course (upload a week)
+
+10. Leaderboard has the top 10 students. it has student and position.
+
+11. one student can have one leaderboard
+
+
+
+
+
+
+
+
+
+
+d
+
+features : 
+> instant feedback 3la el quizzes
+> momkn random questions with an API
+> student hykon 3ando a score with levels (level 1 to 50 masalan)
+> law 3erefna n3ml hwar multi - users da fa nehot a leaderboard
+> Course Progress Tracker (kol course fe 20 chapters masalan w ykon fyh visual progress bar )
+> pop ups tashge3ya lama yekhalas a chapter aw yegeb a good mark fel quiz
+> extra : study grps ben el students ytf2o feha on study sessions
+> teachers can upload an asmnt w students can submit
+> teachers see who submitted w give a grade on the submission
+> light mode + dark mode

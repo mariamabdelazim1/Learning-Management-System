@@ -172,22 +172,117 @@ namespace eLearning.Application.Services
 
                                 try
                                 {
-                                    await _unitOfWork.SaveAsync();
-                                    Console.WriteLine("Level incremented and changes saved.");
+                                    // Start a transaction for level increment and leaderboard update
+                                    using var transaction = await _unitOfWork.GetDbContext().Database.BeginTransactionAsync();
+                                    try
+                                    {
+                                        // Save the level increment
+                                        await _unitOfWork.SaveAsync();
+                                        Console.WriteLine("Level incremented and changes saved.");
 
-                                    // Create a marker file to indicate the level has been incremented
-                                    await File.WriteAllTextAsync(levelMarkerFile, $"Level incremented for UserId: {student.UserId}, Course: {courseName}, Week: {weekNumber} on {DateTime.UtcNow}");
-                                    Console.WriteLine($"Created level marker file: {levelMarkerFile}");
+                                        // Create a marker file to indicate the level has been incremented
+                                        int retries = 3;
+                                        bool markerFileCreated = false;
+                                        for (int i = 0; i < retries && !markerFileCreated; i++)
+                                        {
+                                            try
+                                            {
+                                                await File.WriteAllTextAsync(levelMarkerFile, $"Level incremented for UserId: {student.UserId}, Course: {courseName}, Week: {weekNumber} on {DateTime.UtcNow}");
+                                                markerFileCreated = true;
+                                                Console.WriteLine($"Created level marker file: {levelMarkerFile}");
+                                            }
+                                            catch (IOException ex)
+                                            {
+                                                Console.WriteLine($"Retry {i + 1}/{retries} - Error creating level marker file: {ex.Message}");
+                                                if (i < retries - 1) await Task.Delay(100); // Wait before retrying
+                                            }
+                                        }
+
+                                        if (!markerFileCreated)
+                                        {
+                                            Console.WriteLine($"Failed to create level marker file after {retries} attempts.");
+                                        }
+
+                                        // Update the global leaderboard using a junction table
+                                        try
+                                        {
+                                            // Get all students from the Students table, without tracking
+                                            var students = await _unitOfWork.GetDbContext().Set<Student>()
+                                                .AsNoTracking()
+                                                .OrderByDescending(s => s.Level)
+                                                .Take(10)
+                                                .ToListAsync();
+
+                                            Console.WriteLine($"Found {students.Count} students for leaderboard update.");
+
+                                            // Get or create the global leaderboard
+                                            var leaderboardRepository = _unitOfWork.GetRepository<Leaderboard>();
+                                            var leaderboard = await leaderboardRepository.GetAsync(l => l.LeaderboardId == 1); // Global leaderboard
+
+                                            if (leaderboard == null)
+                                            {
+                                                leaderboard = new Leaderboard { LeaderboardId = 1 };
+                                                await leaderboardRepository.AddAsync(leaderboard);
+                                                Console.WriteLine("Created new global leaderboard with LeaderboardId: 1");
+                                            }
+
+                                            // Clear existing entries in the junction table
+                                            var existingLeaderboardStudents = await _unitOfWork.GetDbContext().Set<LeaderboardStudent>()
+                                                .Where(ls => ls.LeaderboardId == 1)
+                                                .ToListAsync();
+                                            _unitOfWork.GetDbContext().Set<LeaderboardStudent>().RemoveRange(existingLeaderboardStudents);
+
+                                            // Assign positions and add students to the junction table
+                                            int position = 1;
+                                            int currentLevel = int.MaxValue;
+                                            int studentsAdded = 0;
+
+                                            foreach (var s in students)
+                                            {
+                                                if (studentsAdded >= 10) break;
+
+                                                if (s.Level < currentLevel)
+                                                {
+                                                    position = studentsAdded + 1;
+                                                    currentLevel = s.Level;
+                                                }
+
+                                                _unitOfWork.GetDbContext().Set<LeaderboardStudent>().Add(new LeaderboardStudent
+                                                {
+                                                    LeaderboardId = 1,
+                                                    StudentId = s.UserId,
+                                                    Position = position
+                                                });
+
+                                                studentsAdded++;
+                                                Console.WriteLine($"Added student UserId: {s.UserId}, Level: {s.Level}, Position: {position} to leaderboard.");
+                                            }
+
+                                            leaderboard.Position = position; // Store the last position used
+                                            await _unitOfWork.SaveAsync();
+                                            Console.WriteLine("Leaderboard updated successfully.");
+
+                                            // Commit the transaction
+                                            await transaction.CommitAsync();
+                                        }
+                                        catch (Exception ex)
+                                        {
+                                            Console.WriteLine($"Error updating leaderboard: {ex.Message}");
+                                            // Continue despite leaderboard update failure, as level increment is saved
+                                            await transaction.CommitAsync();
+                                        }
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        await transaction.RollbackAsync();
+                                        Console.WriteLine($"Error saving to database: {ex.Message}");
+                                        return new BadRequestObjectResult($"Error saving level increment: {ex.Message}");
+                                    }
                                 }
                                 catch (IOException ex)
                                 {
                                     Console.WriteLine($"Error creating level marker file: {ex.Message}");
                                     // Continue despite marker file error, as level is already incremented
-                                }
-                                catch (Exception ex)
-                                {
-                                    Console.WriteLine($"Error saving to database: {ex.Message}");
-                                    return new BadRequestObjectResult($"Error saving level increment: {ex.Message}");
                                 }
                             }
                             else
@@ -456,42 +551,117 @@ namespace eLearning.Application.Services
 
                                 try
                                 {
-                                    await _unitOfWork.SaveAsync();
-                                    Console.WriteLine("Level incremented and changes saved.");
-
-                                    // Create a marker file to indicate the level has been incremented
-                                    int retries = 3;
-                                    bool markerFileCreated = false;
-                                    for (int i = 0; i < retries && !markerFileCreated; i++)
+                                    // Start a transaction for level increment and leaderboard update
+                                    using var transaction = await _unitOfWork.GetDbContext().Database.BeginTransactionAsync();
+                                    try
                                     {
+                                        // Save the level increment
+                                        await _unitOfWork.SaveAsync();
+                                        Console.WriteLine("Level incremented and changes saved.");
+
+                                        // Create a marker file to indicate the level has been incremented
+                                        int retries = 3;
+                                        bool markerFileCreated = false;
+                                        for (int i = 0; i < retries && !markerFileCreated; i++)
+                                        {
+                                            try
+                                            {
+                                                await File.WriteAllTextAsync(levelMarkerFile, $"Level incremented for UserId: {student.UserId}, Course: {courseName}, Week: {weekNumber} on {DateTime.UtcNow}");
+                                                markerFileCreated = true;
+                                                Console.WriteLine($"Created level marker file: {levelMarkerFile}");
+                                            }
+                                            catch (IOException ex)
+                                            {
+                                                Console.WriteLine($"Retry {i + 1}/{retries} - Error creating level marker file: {ex.Message}");
+                                                if (i < retries - 1) await Task.Delay(100); // Wait before retrying
+                                            }
+                                        }
+
+                                        if (!markerFileCreated)
+                                        {
+                                            Console.WriteLine($"Failed to create level marker file after {retries} attempts.");
+                                        }
+
+                                        // Update the global leaderboard using a junction table
                                         try
                                         {
-                                            await File.WriteAllTextAsync(levelMarkerFile, $"Level incremented for UserId: {student.UserId}, Course: {courseName}, Week: {weekNumber} on {DateTime.UtcNow}");
-                                            markerFileCreated = true;
-                                            Console.WriteLine($"Created level marker file: {levelMarkerFile}");
+                                            // Get all students from the Students table, without tracking
+                                            var students = await _unitOfWork.GetDbContext().Set<Student>()
+                                                .AsNoTracking()
+                                                .OrderByDescending(s => s.Level)
+                                                .Take(10)
+                                                .ToListAsync();
+
+                                            Console.WriteLine($"Found {students.Count} students for leaderboard update.");
+
+                                            // Get or create the global leaderboard
+                                            var leaderboardRepository = _unitOfWork.GetRepository<Leaderboard>();
+                                            var leaderboard = await leaderboardRepository.GetAsync(l => l.LeaderboardId == 1); // Global leaderboard
+
+                                            if (leaderboard == null)
+                                            {
+                                                leaderboard = new Leaderboard { LeaderboardId = 1 };
+                                                await leaderboardRepository.AddAsync(leaderboard);
+                                                Console.WriteLine("Created new global leaderboard with LeaderboardId: 1");
+                                            }
+
+                                            // Clear existing entries in the junction table
+                                            var existingLeaderboardStudents = await _unitOfWork.GetDbContext().Set<LeaderboardStudent>()
+                                                .Where(ls => ls.LeaderboardId == 1)
+                                                .ToListAsync();
+                                            _unitOfWork.GetDbContext().Set<LeaderboardStudent>().RemoveRange(existingLeaderboardStudents);
+
+                                            // Assign positions and add students to the junction table
+                                            int position = 1;
+                                            int currentLevel = int.MaxValue;
+                                            int studentsAdded = 0;
+
+                                            foreach (var s in students)
+                                            {
+                                                if (studentsAdded >= 10) break;
+
+                                                if (s.Level < currentLevel)
+                                                {
+                                                    position = studentsAdded + 1;
+                                                    currentLevel = s.Level;
+                                                }
+
+                                                _unitOfWork.GetDbContext().Set<LeaderboardStudent>().Add(new LeaderboardStudent
+                                                {
+                                                    LeaderboardId = 1,
+                                                    StudentId = s.UserId,
+                                                    Position = position
+                                                });
+
+                                                studentsAdded++;
+                                                Console.WriteLine($"Added student UserId: {s.UserId}, Level: {s.Level}, Position: {position} to leaderboard.");
+                                            }
+
+                                            leaderboard.Position = position; // Store the last position used
+                                            await _unitOfWork.SaveAsync();
+                                            Console.WriteLine("Leaderboard updated successfully.");
+
+                                            // Commit the transaction
+                                            await transaction.CommitAsync();
                                         }
-                                        catch (IOException ex)
+                                        catch (Exception ex)
                                         {
-                                            Console.WriteLine($"Retry {i + 1}/{retries} - Error creating level marker file: {ex.Message}");
-                                            if (i < retries - 1) await Task.Delay(100); // Wait before retrying
+                                            Console.WriteLine($"Error updating leaderboard: {ex.Message}");
+                                            // Continue despite leaderboard update failure, as level increment is saved
+                                            await transaction.CommitAsync();
                                         }
                                     }
-
-                                    if (!markerFileCreated)
+                                    catch (Exception ex)
                                     {
-                                        Console.WriteLine($"Failed to create level marker file after {retries} attempts.");
-                                        // Optionally, notify an admin or log for further investigation
+                                        await transaction.RollbackAsync();
+                                        Console.WriteLine($"Error saving to database: {ex.Message}");
+                                        return new BadRequestObjectResult($"Error saving level increment: {ex.Message}");
                                     }
                                 }
                                 catch (IOException ex)
                                 {
                                     Console.WriteLine($"Error creating level marker file: {ex.Message}");
                                     // Continue despite marker file error, as level is already incremented
-                                }
-                                catch (Exception ex)
-                                {
-                                    Console.WriteLine($"Error saving to database: {ex.Message}");
-                                    return new BadRequestObjectResult($"Error saving level increment: {ex.Message}");
                                 }
                             }
                             else

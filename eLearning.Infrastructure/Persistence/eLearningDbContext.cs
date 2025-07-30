@@ -18,6 +18,8 @@ namespace eLearning.Infrastructure.Persistence
         public DbSet<Teacher> Teachers { get; set; }
         public DbSet<Week> Weeks { get; set; }
 
+        public DbSet<LeaderboardStudent> LeaderboardStudents { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
