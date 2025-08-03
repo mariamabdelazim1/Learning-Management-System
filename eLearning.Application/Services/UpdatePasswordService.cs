@@ -37,7 +37,14 @@ namespace eLearning.Application.Services
             var token = _authService.ExtractToken();
             if (token == null)
             {
-                return new UnauthorizedObjectResult("Authorization token is missing or malformed.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Authorization token is missing or malformed.",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
             }
 
             // Extract the username and role from the token
@@ -48,14 +55,28 @@ namespace eLearning.Application.Services
             var user = await userRepository.Query().FirstOrDefaultAsync(u => u.Username == username);
             if (user == null)
             {
-                return new NotFoundObjectResult("User not found.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "User not found.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
             // Verify the old password
             var passwordVerificationResult = _passwordHasher.VerifyHashedPassword(user, user.Password, request.OldPassword);
             if (passwordVerificationResult == PasswordVerificationResult.Failed)
             {
-                return new UnauthorizedObjectResult("Old password is incorrect.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Old password is incorrect.",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
             }
 
             // Hash the new password
@@ -67,7 +88,14 @@ namespace eLearning.Application.Services
             // Save the updated user
             await _unitOfWork.SaveAsync();
 
-            return new OkObjectResult("Password updated successfully!");
+            return new ObjectResult(new
+            {
+                value = new { },
+                message = "Password updated successfully!",
+                declaredType = (object)null,
+                statusCode = 200
+            })
+            { StatusCode = 200 };
         }
     }
 }

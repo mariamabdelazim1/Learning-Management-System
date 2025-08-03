@@ -42,346 +42,665 @@ namespace eLearning.Application.Services
             // Check if the week exists for this course
             var week = await weekRepository.GetAsync(u => u.WeekNumber == request.WeekNumber && u.CourseId == request.CourseId);
             if (week != null)
-                return new NotFoundObjectResult("Week already registered for this course");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Week already registered for this course",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
 
             // Check if the user exists and is a Teacher
             var user = await userRepository.GetAsync(u => u.UserId == request.UserId);
             if (user == null)
-                return new NotFoundObjectResult("Teacher does not exist.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Teacher does not exist.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
 
-            // Ensure the user is a student
+            // Ensure the user is a teacher
             if (user.Role != UserRole.Teacher)
-                return new BadRequestObjectResult("Only Teachers can be registered in a week.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Only Teachers can be registered in a week.",
+                    declaredType = (object)null,
+                    statusCode = 400
+                })
+                { StatusCode = 400 };
 
             // Check if the course exists
             var course = await courseRepository.GetAsync(c => c.CourseId == request.CourseId);
             if (course == null)
-                return new NotFoundObjectResult("Course does not exist.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Course does not exist.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
 
             // Check if the teacher is already registered in the course
             var existingEnrollment = await weekRepository.GetAsync(e => e.UserId == request.UserId && e.CourseId == request.CourseId && e.WeekNumber == request.WeekNumber);
             if (existingEnrollment != null)
-                return new ConflictObjectResult("Teacher is already registered in this course.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Teacher is already registered in this course.",
+                    declaredType = (object)null,
+                    statusCode = 409
+                })
+                { StatusCode = 409 };
 
-            // Create the enrollment record
-            Week weeks = new Week
+            // Create the week record
+            Week weekRecord = new Week
             {
                 UserId = request.UserId,
                 CourseId = request.CourseId,
                 WeekNumber = request.WeekNumber,
             };
 
-            // Add the enrollment and save to the database
-            await weekRepository.AddAsync(weeks);
+            // Add the week record and save to the database
+            await weekRepository.AddAsync(weekRecord);
             await _unitOfWork.SaveAsync();
 
-            return new OkObjectResult("Week is registered successfully!");
+            return new ObjectResult(new
+            {
+                value = new { },
+                message = "Week is registered successfully!",
+                declaredType = (object)null,
+                statusCode = 200
+            })
+            { StatusCode = 200 };
         }
+
 
         public async Task<IActionResult> UploadLecture(FileRequest file)
         {
-            var authorizationHeader = _httpContextAccessor.HttpContext.Request.Headers["Authorization"].ToString();
-
             var token = _authService.ExtractToken();
-            if (token == null)
+            if (string.IsNullOrEmpty(token))
             {
-                return new UnauthorizedObjectResult("Authorization token is missing or malformed.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Authorization token is missing or malformed.",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
             }
 
             var username = _authService.ExtractUsernameFromToken(token);
+            if (string.IsNullOrEmpty(username))
+            {
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Unable to extract username from token.",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
+            }
 
             // Retrieve the teacher by username
             var teacherResult = await _getUsersService.GetTeacherByUsername(username);
 
-            // Check if teacherResult is a valid response
+            // Handle NotFoundObjectResult (404)
             if (teacherResult is NotFoundObjectResult)
             {
-                return new UnauthorizedObjectResult("Teacher not found.");
-            }
-
-            // Extract the teacher data from the result
-            var teacher = (teacherResult as OkObjectResult)?.Value as GetTeacherResponse;
-
-            if (teacher == null)
-            {
-                return new UnauthorizedObjectResult("Teacher not found.");
-            }
-
-            // Get the Course Name and Week Number from the request
-            string courseName = file.CourseName;  // Course Name from the request
-            int weekNumber = file.WeekNumber;    // Week Number from the request
-
-            // Validate that weekNumber is between 1 and 16 (inclusive)
-            if (weekNumber < 1 || weekNumber > 16)
-            {
-                return new BadRequestObjectResult("Week number must be between 1 and 16.");
-            }
-
-            // Check if the teacher is assigned to the course
-            var courseRepository = _unitOfWork.GetRepository<Course>();
-            var course = await courseRepository.GetAsync(c => c.CourseName == courseName);
-
-            if (course == null)
-            {
-                return new NotFoundObjectResult("Course not found.");
-            }
-
-            // Check if the teacher is the assigned user for the course
-            if (course.UserId != teacher.UserId)
-            {
-                return new BadRequestObjectResult("Teacher is not assigned to this course.");
-            }
-
-            if (file == null || file.File.Length == 0)
-            {
-                return new BadRequestObjectResult("No file uploaded.");
-            }
-
-            if (string.IsNullOrEmpty(file.FileName))
-            {
-                return new BadRequestObjectResult("File name is required.");
-            }
-
-            try
-            {
-                // Sanitize the course name for use in directory structure (replace spaces and slashes)
-                string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
-
-                // Define the directory where files will be uploaded, including the Lectures subfolder
-                string uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Lectures");
-
-                // Ensure the directory exists
-                Directory.CreateDirectory(uploadDir);  // Creates the necessary directories if they don't exist
-
-                // Check if there are any files in the directory (if there is at least one file)
-                var existingFiles = Directory.GetFiles(uploadDir);
-                if (existingFiles.Length > 0)
+                return new ObjectResult(new
                 {
-                    // Delete all files in the directory
-                    foreach (var filePath in existingFiles)
+                    value = new { },
+                    message = $"Teacher with username '{username}' not found.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
+            }
+
+            // Handle ObjectResult (200)
+            if (teacherResult is ObjectResult result && result.StatusCode == 200)
+            {
+                var dynamicValue = result.Value as dynamic;
+                var teacher = dynamicValue?.value as GetTeacherResponse;
+
+                if (teacher == null)
+                {
+                    var resultType = result.Value?.GetType()?.FullName ?? "null";
+                    return new ObjectResult(new
                     {
-                        System.IO.File.Delete(filePath);
-                    }
+                        value = new { },
+                        message = $"Error extracting teacher information. Expected GetTeacherResponse in 'value' property, but got {resultType}.",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
                 }
 
-                // Define the full path for the new file
-                string newFilePath = Path.Combine(uploadDir, file.FileName);
+                // Get the Course Name and Week Number from the request
+                string courseName = file.CourseName;
+                int weekNumber = file.WeekNumber;
 
-                // Call FileHandler to upload the new file
-                await _fileHandler.UploadAsync(file.File, uploadDir);
+                // Validate that weekNumber is between 1 and 16 (inclusive)
+                if (weekNumber < 1 || weekNumber > 16)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "Week number must be between 1 and 16.",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
 
-                // Return the file path after successful upload
-                return new OkObjectResult($"File uploaded successfully. File path: {newFilePath}");
+                // Check if the course exists
+                var courseRepository = _unitOfWork.GetRepository<Course>();
+                var course = await courseRepository.GetAsync(c => c.CourseName == courseName);
+
+                if (course == null)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "Course not found.",
+                        declaredType = (object)null,
+                        statusCode = 404
+                    })
+                    { StatusCode = 404 };
+                }
+
+                // Check if the teacher is assigned to the course
+                if (course.UserId != teacher.UserId)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "Teacher is not assigned to this course.",
+                        declaredType = (object)null,
+                        statusCode = 403
+                    })
+                    { StatusCode = 403 };
+                }
+
+                if (file == null || file.File.Length == 0)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "No file uploaded.",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
+
+                if (string.IsNullOrEmpty(file.FileName))
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "File name is required.",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
+
+                try
+                {
+                    // Sanitize the course name for use in directory structure
+                    string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+
+                    // Define the directory where files will be uploaded
+                    string uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Lectures");
+
+                    // Ensure the directory exists
+                    Directory.CreateDirectory(uploadDir);
+
+                    // Delete existing files in the directory
+                    var existingFiles = Directory.GetFiles(uploadDir);
+                    if (existingFiles.Length > 0)
+                    {
+                        foreach (var filePath in existingFiles)
+                        {
+                            System.IO.File.Delete(filePath);
+                        }
+                    }
+
+                    // Define the full path for the new file
+                    string newFilePath = Path.Combine(uploadDir, file.FileName);
+
+                    // Call FileHandler to upload the new file
+                    await _fileHandler.UploadAsync(file.File, uploadDir);
+
+                    // Return the file path after successful upload
+                    return new ObjectResult(new
+                    {
+                        value = new { filePath = newFilePath },
+                        message = "File uploaded successfully.",
+                        declaredType = (object)null,
+                        statusCode = 200
+                    })
+                    { StatusCode = 200 };
+                }
+                catch (Exception ex)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = $"Error while uploading the file: {ex.Message}",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
             }
-            catch (Exception ex)
+
+            // Handle other ObjectResult cases
+            return new ObjectResult(new
             {
-                // Handle any errors during file upload
-                return new BadRequestObjectResult($"Error while uploading the file: {ex.Message}");
-            }
+                value = new { },
+                message = $"Unexpected ObjectResult from GetTeacherByUsername. StatusCode: {((ObjectResult)teacherResult)?.StatusCode ?? 500}, Value: {((ObjectResult)teacherResult)?.Value?.ToString() ?? "null"}.",
+                declaredType = (object)null,
+                statusCode = ((ObjectResult)teacherResult)?.StatusCode ?? 500
+            })
+            { StatusCode = ((ObjectResult)teacherResult)?.StatusCode ?? 500 };
         }
 
         public async Task<IActionResult> UploadAssignment(FileRequest file)
         {
-            var authorizationHeader = _httpContextAccessor.HttpContext.Request.Headers["Authorization"].ToString();
-
             var token = _authService.ExtractToken();
-            if (token == null)
+            if (string.IsNullOrEmpty(token))
             {
-                return new UnauthorizedObjectResult("Authorization token is missing or malformed.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Authorization token is missing or malformed.",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
             }
 
             var username = _authService.ExtractUsernameFromToken(token);
+            if (string.IsNullOrEmpty(username))
+            {
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Unable to extract username from token.",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
+            }
 
             // Retrieve the teacher by username
             var teacherResult = await _getUsersService.GetTeacherByUsername(username);
 
-            // Check if teacherResult is a valid response
+            // Handle NotFoundObjectResult (404)
             if (teacherResult is NotFoundObjectResult)
             {
-                return new UnauthorizedObjectResult("Teacher not found.");
-            }
-
-            // Extract the teacher data from the result
-            var teacher = (teacherResult as OkObjectResult)?.Value as GetTeacherResponse;
-
-            if (teacher == null)
-            {
-                return new UnauthorizedObjectResult("Teacher not found.");
-            }
-
-            // Get the Course Name and Week Number from the request
-            string courseName = file.CourseName;  // Course Name from the request
-            int weekNumber = file.WeekNumber;    // Week Number from the request
-
-            // Validate that weekNumber is between 1 and 16 (inclusive)
-            if (weekNumber < 1 || weekNumber > 16)
-            {
-                return new BadRequestObjectResult("Week number must be between 1 and 16.");
-            }
-
-            // Check if the teacher is assigned to the course
-            var courseRepository = _unitOfWork.GetRepository<Course>();
-            var course = await courseRepository.GetAsync(c => c.CourseName == courseName);
-
-            if (course == null)
-            {
-                return new NotFoundObjectResult("Course not found.");
-            }
-
-            // Check if the teacher is the assigned user for the course
-            if (course.UserId != teacher.UserId)
-            {
-                return new BadRequestObjectResult("Teacher is not assigned to this course.");
-            }
-
-            if (file == null || file.File.Length == 0)
-            {
-                return new BadRequestObjectResult("No file uploaded.");
-            }
-
-            if (string.IsNullOrEmpty(file.FileName))
-            {
-                return new BadRequestObjectResult("File name is required.");
-            }
-
-            try
-            {
-                // Sanitize the course name for use in directory structure (replace spaces and slashes)
-                string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
-
-                // Define the directory where files will be uploaded, including the Lectures subfolder
-                string uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Assignment");
-
-                // Ensure the directory exists
-                Directory.CreateDirectory(uploadDir);  // Creates the necessary directories if they don't exist
-
-                // Check if there are any files in the directory (if there is at least one file)
-                var existingFiles = Directory.GetFiles(uploadDir);
-                if (existingFiles.Length > 0)
+                return new ObjectResult(new
                 {
-                    // Delete all files in the directory
-                    foreach (var filePath in existingFiles)
+                    value = new { },
+                    message = $"Teacher with username '{username}' not found.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
+            }
+
+            // Handle ObjectResult (200)
+            if (teacherResult is ObjectResult result && result.StatusCode == 200)
+            {
+                var dynamicValue = result.Value as dynamic;
+                var teacher = dynamicValue?.value as GetTeacherResponse;
+
+                if (teacher == null)
+                {
+                    var resultType = result.Value?.GetType()?.FullName ?? "null";
+                    return new ObjectResult(new
                     {
-                        System.IO.File.Delete(filePath);
-                    }
+                        value = new { },
+                        message = $"Error extracting teacher information. Expected GetTeacherResponse in 'value' property, but got {resultType}.",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
                 }
 
-                // Define the full path for the new file
-                string newFilePath = Path.Combine(uploadDir, file.FileName);
+                // Get the Course Name and Week Number from the request
+                string courseName = file.CourseName;
+                int weekNumber = file.WeekNumber;
 
-                // Call FileHandler to upload the new file
-                await _fileHandler.UploadAsync(file.File, uploadDir);
+                // Validate that weekNumber is between 1 and 16 (inclusive)
+                if (weekNumber < 1 || weekNumber > 16)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "Week number must be between 1 and 16.",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
 
-                // Return the file path after successful upload
-                return new OkObjectResult($"File uploaded successfully. File path: {newFilePath}");
+                // Check if the course exists
+                var courseRepository = _unitOfWork.GetRepository<Course>();
+                var course = await courseRepository.GetAsync(c => c.CourseName == courseName);
+
+                if (course == null)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "Course not found.",
+                        declaredType = (object)null,
+                        statusCode = 404
+                    })
+                    { StatusCode = 404 };
+                }
+
+                // Check if the teacher is assigned to the course
+                if (course.UserId != teacher.UserId)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "Teacher is not assigned to this course.",
+                        declaredType = (object)null,
+                        statusCode = 403
+                    })
+                    { StatusCode = 403 };
+                }
+
+                if (file == null || file.File.Length == 0)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "No file uploaded.",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
+
+                if (string.IsNullOrEmpty(file.FileName))
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "File name is required.",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
+
+                try
+                {
+                    // Sanitize the course name for use in directory structure
+                    string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+
+                    // Define the directory where files will be uploaded
+                    string uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Assignment");
+
+                    // Ensure the directory exists
+                    Directory.CreateDirectory(uploadDir);
+
+                    // Delete existing files in the directory
+                    var existingFiles = Directory.GetFiles(uploadDir);
+                    if (existingFiles.Length > 0)
+                    {
+                        foreach (var filePath in existingFiles)
+                        {
+                            System.IO.File.Delete(filePath);
+                        }
+                    }
+
+                    // Define the full path for the new file
+                    string newFilePath = Path.Combine(uploadDir, file.FileName);
+
+                    // Call FileHandler to upload the new file
+                    await _fileHandler.UploadAsync(file.File, uploadDir);
+
+                    // Return the file path after successful upload
+                    return new ObjectResult(new
+                    {
+                        value = new { filePath = newFilePath },
+                        message = "File uploaded successfully.",
+                        declaredType = (object)null,
+                        statusCode = 200
+                    })
+                    { StatusCode = 200 };
+                }
+                catch (Exception ex)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = $"Error while uploading the file: {ex.Message}",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
             }
-            catch (Exception ex)
+
+            // Handle other ObjectResult cases
+            return new ObjectResult(new
             {
-                // Handle any errors during file upload
-                return new BadRequestObjectResult($"Error while uploading the file: {ex.Message}");
-            }
+                value = new { },
+                message = $"Unexpected ObjectResult from GetTeacherByUsername. StatusCode: {((ObjectResult)teacherResult)?.StatusCode ?? 500}, Value: {((ObjectResult)teacherResult)?.Value?.ToString() ?? "null"}.",
+                declaredType = (object)null,
+                statusCode = ((ObjectResult)teacherResult)?.StatusCode ?? 500
+            })
+            { StatusCode = ((ObjectResult)teacherResult)?.StatusCode ?? 500 };
         }
 
         public async Task<IActionResult> UploadQuiz(FileRequest file)
         {
-            var authorizationHeader = _httpContextAccessor.HttpContext.Request.Headers["Authorization"].ToString();
-
             var token = _authService.ExtractToken();
-            if (token == null)
+            if (string.IsNullOrEmpty(token))
             {
-                return new UnauthorizedObjectResult("Authorization token is missing or malformed.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Authorization token is missing or malformed.",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
             }
 
             var username = _authService.ExtractUsernameFromToken(token);
+            if (string.IsNullOrEmpty(username))
+            {
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Unable to extract username from token.",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
+            }
 
             // Retrieve the teacher by username
             var teacherResult = await _getUsersService.GetTeacherByUsername(username);
 
-            // Check if teacherResult is a valid response
+            // Handle NotFoundObjectResult (404)
             if (teacherResult is NotFoundObjectResult)
             {
-                return new UnauthorizedObjectResult("Teacher not found.");
-            }
-
-            // Extract the teacher data from the result
-            var teacher = (teacherResult as OkObjectResult)?.Value as GetTeacherResponse;
-
-            if (teacher == null)
-            {
-                return new UnauthorizedObjectResult("Teacher not found.");
-            }
-
-            // Get the Course Name and Week Number from the request
-            string courseName = file.CourseName;  // Course Name from the request
-            int weekNumber = file.WeekNumber;    // Week Number from the request
-
-            // Validate that weekNumber is between 1 and 16 (inclusive)
-            if (weekNumber < 1 || weekNumber > 16)
-            {
-                return new BadRequestObjectResult("Week number must be between 1 and 16.");
-            }
-
-            // Check if the teacher is assigned to the course
-            var courseRepository = _unitOfWork.GetRepository<Course>();
-            var course = await courseRepository.GetAsync(c => c.CourseName == courseName);
-
-            if (course == null)
-            {
-                return new NotFoundObjectResult("Course not found.");
-            }
-
-            // Check if the teacher is the assigned user for the course
-            if (course.UserId != teacher.UserId)
-            {
-                return new BadRequestObjectResult("Teacher is not assigned to this course.");
-            }
-
-            if (file == null || file.File.Length == 0)
-            {
-                return new BadRequestObjectResult("No file uploaded.");
-            }
-
-            if (string.IsNullOrEmpty(file.FileName))
-            {
-                return new BadRequestObjectResult("File name is required.");
-            }
-
-            try
-            {
-                // Sanitize the course name for use in directory structure (replace spaces and slashes)
-                string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
-
-                // Define the directory where files will be uploaded, including the Lectures subfolder
-                string uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Quiz");
-
-                // Ensure the directory exists
-                Directory.CreateDirectory(uploadDir);  // Creates the necessary directories if they don't exist
-
-                // Check if there are any files in the directory (if there is at least one file)
-                var existingFiles = Directory.GetFiles(uploadDir);
-                if (existingFiles.Length > 0)
+                return new ObjectResult(new
                 {
-                    // Delete all files in the directory
-                    foreach (var filePath in existingFiles)
+                    value = new { },
+                    message = $"Teacher with username '{username}' not found.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
+            }
+
+            // Handle ObjectResult (200)
+            if (teacherResult is ObjectResult result && result.StatusCode == 200)
+            {
+                var dynamicValue = result.Value as dynamic;
+                var teacher = dynamicValue?.value as GetTeacherResponse;
+
+                if (teacher == null)
+                {
+                    var resultType = result.Value?.GetType()?.FullName ?? "null";
+                    return new ObjectResult(new
                     {
-                        System.IO.File.Delete(filePath);
-                    }
+                        value = new { },
+                        message = $"Error extracting teacher information. Expected GetTeacherResponse in 'value' property, but got {resultType}.",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
                 }
 
-                // Define the full path for the new file
-                string newFilePath = Path.Combine(uploadDir, file.FileName);
+                // Get the Course Name and Week Number from the request
+                string courseName = file.CourseName;
+                int weekNumber = file.WeekNumber;
 
-                // Call FileHandler to upload the new file
-                await _fileHandler.UploadAsync(file.File, uploadDir);
+                // Validate that weekNumber is between 1 and 16 (inclusive)
+                if (weekNumber < 1 || weekNumber > 16)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "Week number must be between 1 and 16.",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
 
-                // Return the file path after successful upload
-                return new OkObjectResult($"File uploaded successfully. File path: {newFilePath}");
+                // Check if the course exists
+                var courseRepository = _unitOfWork.GetRepository<Course>();
+                var course = await courseRepository.GetAsync(c => c.CourseName == courseName);
+
+                if (course == null)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "Course not found.",
+                        declaredType = (object)null,
+                        statusCode = 404
+                    })
+                    { StatusCode = 404 };
+                }
+
+                // Check if the teacher is assigned to the course
+                if (course.UserId != teacher.UserId)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "Teacher is not assigned to this course.",
+                        declaredType = (object)null,
+                        statusCode = 403
+                    })
+                    { StatusCode = 403 };
+                }
+
+                if (file == null || file.File.Length == 0)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "No file uploaded.",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
+
+                if (string.IsNullOrEmpty(file.FileName))
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "File name is required.",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
+
+                try
+                {
+                    // Sanitize the course name for use in directory structure
+                    string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+
+                    // Define the directory where files will be uploaded
+                    string uploadDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Quiz");
+
+                    // Ensure the directory exists
+                    Directory.CreateDirectory(uploadDir);
+
+                    // Delete existing files in the directory
+                    var existingFiles = Directory.GetFiles(uploadDir);
+                    if (existingFiles.Length > 0)
+                    {
+                        foreach (var filePath in existingFiles)
+                        {
+                            System.IO.File.Delete(filePath);
+                        }
+                    }
+
+                    // Define the full path for the new file
+                    string newFilePath = Path.Combine(uploadDir, file.FileName);
+
+                    // Call FileHandler to upload the new file
+                    await _fileHandler.UploadAsync(file.File, uploadDir);
+
+                    // Return the file path after successful upload
+                    return new ObjectResult(new
+                    {
+                        value = new { filePath = newFilePath },
+                        message = "File uploaded successfully.",
+                        declaredType = (object)null,
+                        statusCode = 200
+                    })
+                    { StatusCode = 200 };
+                }
+                catch (Exception ex)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = $"Error while uploading the file: {ex.Message}",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
             }
-            catch (Exception ex)
+
+            // Handle other ObjectResult cases
+            return new ObjectResult(new
             {
-                // Handle any errors during file upload
-                return new BadRequestObjectResult($"Error while uploading the file: {ex.Message}");
-            }
+                value = new { },
+                message = $"Unexpected ObjectResult from GetTeacherByUsername. StatusCode: {((ObjectResult)teacherResult)?.StatusCode ?? 500}, Value: {((ObjectResult)teacherResult)?.Value?.ToString() ?? "null"}.",
+                declaredType = (object)null,
+                statusCode = ((ObjectResult)teacherResult)?.StatusCode ?? 500
+            })
+            { StatusCode = ((ObjectResult)teacherResult)?.StatusCode ?? 500 };
         }
 
         public async Task<IActionResult> GetLecture(string courseName, int weekNumber)
@@ -389,7 +708,14 @@ namespace eLearning.Application.Services
             // Check if the weekNumber is valid
             if (weekNumber < 1 || weekNumber > 16)
             {
-                return new BadRequestObjectResult("Week number must be between 1 and 16.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Week number must be between 1 and 16.",
+                    declaredType = (object)null,
+                    statusCode = 400
+                })
+                { StatusCode = 400 };
             }
 
             // Check if the course exists
@@ -397,38 +723,72 @@ namespace eLearning.Application.Services
             var course = await courseRepository.GetAsync(c => c.CourseName == courseName);
             if (course == null)
             {
-                return new NotFoundObjectResult("Course not found.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"Course '{courseName}' not found.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
             // Retrieve the specific lecture for the given course and week number
             string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
             string lectureDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Lectures");
 
-            // Check if the directory exists before trying to access files
+            // Check if the directory exists
             if (!Directory.Exists(lectureDir))
             {
-                return new NotFoundObjectResult($"No directory found for {courseName} - Week {weekNumber}. Lecture directory does not exist.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"No directory found for {courseName} - Week {weekNumber}. Lecture directory does not exist.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
             // Check if any lecture file exists for the given week
             var lectureFiles = Directory.GetFiles(lectureDir);
             if (lectureFiles.Length == 0)
             {
-                // Handle the case where no lecture is available for this week
-                return new NotFoundObjectResult($"No lecture available for {courseName} - Week {weekNumber}.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"No lecture available for {courseName} - Week {weekNumber}.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
-            // Get the first lecture file (or you could return a list if multiple files exist)
+            // Get the first lecture file
             string lectureFilePath = lectureFiles.First();
 
-            // Ensure the file exists before attempting to return it
+            // Ensure the file exists
             if (!System.IO.File.Exists(lectureFilePath))
             {
-                return new NotFoundObjectResult("File not found.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"Lecture file not found for {courseName} - Week {weekNumber}.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
-            // Return a message or file path for informational purposes
-            return new OkObjectResult($"Lecture file available: {lectureFilePath}");
+            // Return the file path
+            return new ObjectResult(new
+            {
+                value = new { filePath = lectureFilePath },
+                message = "Lecture file retrieved successfully.",
+                declaredType = (object)null,
+                statusCode = 200
+            })
+            { StatusCode = 200 };
         }
 
         public async Task<IActionResult> GetAsmnt(string courseName, int weekNumber)
@@ -436,7 +796,14 @@ namespace eLearning.Application.Services
             // Check if the weekNumber is valid
             if (weekNumber < 1 || weekNumber > 16)
             {
-                return new BadRequestObjectResult("Week number must be between 1 and 16.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Week number must be between 1 and 16.",
+                    declaredType = (object)null,
+                    statusCode = 400
+                })
+                { StatusCode = 400 };
             }
 
             // Check if the course exists
@@ -444,38 +811,72 @@ namespace eLearning.Application.Services
             var course = await courseRepository.GetAsync(c => c.CourseName == courseName);
             if (course == null)
             {
-                return new NotFoundObjectResult("Course not found.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"Course '{courseName}' not found.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
-            // Retrieve the specific lecture for the given course and week number
+            // Retrieve the specific assignment for the given course and week number
             string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
             string asmntDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Assignment");
 
-            // Check if the directory exists before trying to access files
+            // Check if the directory exists
             if (!Directory.Exists(asmntDir))
             {
-                return new NotFoundObjectResult($"No directory found for {courseName} - Week {weekNumber}. Lecture directory does not exist.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"No directory found for {courseName} - Week {weekNumber}. Assignment directory does not exist.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
-            // Check if any lecture file exists for the given week
-            var lectureFiles = Directory.GetFiles(asmntDir);
-            if (lectureFiles.Length == 0)
+            // Check if any assignment file exists for the given week
+            var asmntFiles = Directory.GetFiles(asmntDir);
+            if (asmntFiles.Length == 0)
             {
-                // Handle the case where no lecture is available for this week
-                return new NotFoundObjectResult($"No lecture available for {courseName} - Week {weekNumber}.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"No assignment available for {courseName} - Week {weekNumber}.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
-            // Get the first lecture file (or you could return a list if multiple files exist)
-            string lectureFilePath = lectureFiles.First();
+            // Get the first assignment file
+            string asmntFilePath = asmntFiles.First();
 
-            // Ensure the file exists before attempting to return it
-            if (!System.IO.File.Exists(lectureFilePath))
+            // Ensure the file exists
+            if (!System.IO.File.Exists(asmntFilePath))
             {
-                return new NotFoundObjectResult("File not found.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"Assignment file not found for {courseName} - Week {weekNumber}.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
-            // Return a message or file path for informational purposes
-            return new OkObjectResult($"Lecture file available: {lectureFilePath}");
+            // Return the file path
+            return new ObjectResult(new
+            {
+                value = new { filePath = asmntFilePath },
+                message = "Assignment file retrieved successfully.",
+                declaredType = (object)null,
+                statusCode = 200
+            })
+            { StatusCode = 200 };
         }
 
         public async Task<IActionResult> GetQuiz(string courseName, int weekNumber)
@@ -483,7 +884,14 @@ namespace eLearning.Application.Services
             // Check if the weekNumber is valid
             if (weekNumber < 1 || weekNumber > 16)
             {
-                return new BadRequestObjectResult("Week number must be between 1 and 16.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Week number must be between 1 and 16.",
+                    declaredType = (object)null,
+                    statusCode = 400
+                })
+                { StatusCode = 400 };
             }
 
             // Check if the course exists
@@ -491,38 +899,72 @@ namespace eLearning.Application.Services
             var course = await courseRepository.GetAsync(c => c.CourseName == courseName);
             if (course == null)
             {
-                return new NotFoundObjectResult("Course not found.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"Course '{courseName}' not found.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
-            // Retrieve the specific lecture for the given course and week number
+            // Retrieve the specific quiz for the given course and week number
             string sanitizedCourseName = courseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
             string quizDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Quiz");
 
-            // Check if the directory exists before trying to access files
+            // Check if the directory exists
             if (!Directory.Exists(quizDir))
             {
-                return new NotFoundObjectResult($"No directory found for {courseName} - Week {weekNumber}. Lecture directory does not exist.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"No directory found for {courseName} - Week {weekNumber}. Quiz directory does not exist.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
-            // Check if any lecture file exists for the given week
-            var lectureFiles = Directory.GetFiles(quizDir);
-            if (lectureFiles.Length == 0)
+            // Check if any quiz file exists for the given week
+            var quizFiles = Directory.GetFiles(quizDir);
+            if (quizFiles.Length == 0)
             {
-                // Handle the case where no lecture is available for this week
-                return new NotFoundObjectResult($"No lecture available for {courseName} - Week {weekNumber}.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"No quiz available for {courseName} - Week {weekNumber}.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
-            // Get the first lecture file (or you could return a list if multiple files exist)
-            string lectureFilePath = lectureFiles.First();
+            // Get the first quiz file
+            string quizFilePath = quizFiles.First();
 
-            // Ensure the file exists before attempting to return it
-            if (!System.IO.File.Exists(lectureFilePath))
+            // Ensure the file exists
+            if (!System.IO.File.Exists(quizFilePath))
             {
-                return new NotFoundObjectResult("File not found.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"Quiz file not found for {courseName} - Week {weekNumber}.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
-            // Return a message or file path for informational purposes
-            return new OkObjectResult($"Lecture file available: {lectureFilePath}");
+            // Return the file path
+            return new ObjectResult(new
+            {
+                value = new { filePath = quizFilePath },
+                message = "Quiz file retrieved successfully.",
+                declaredType = (object)null,
+                statusCode = 200
+            })
+            { StatusCode = 200 };
         }
 
         public async Task<IActionResult> DeleteLecture(DeleteLectureRequest request)
@@ -530,68 +972,204 @@ namespace eLearning.Application.Services
             // Check if the weekNumber is valid
             if (request.WeekNumber < 1 || request.WeekNumber > 16)
             {
-                return new BadRequestObjectResult("Week number must be between 1 and 16.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Week number must be between 1 and 16.",
+                    declaredType = (object)null,
+                    statusCode = 400
+                })
+                { StatusCode = 400 };
             }
-            var authorizationHeader = _httpContextAccessor.HttpContext.Request.Headers["Authorization"].ToString();
 
             var token = _authService.ExtractToken();
-            if (token == null)
+            if (string.IsNullOrEmpty(token))
             {
-                return new UnauthorizedObjectResult("Authorization token is missing or malformed.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Authorization token is missing or malformed.",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
             }
 
             var username = _authService.ExtractUsernameFromToken(token);
+            if (string.IsNullOrEmpty(username))
+            {
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Unable to extract username from token.",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
+            }
 
             // Retrieve the teacher by username
             var teacherResult = await _getUsersService.GetTeacherByUsername(username);
 
-            // Check if teacherResult is a valid response
+            // Handle NotFoundObjectResult (404)
             if (teacherResult is NotFoundObjectResult)
             {
-                return new UnauthorizedObjectResult("Teacher not found.");
-            }
-
-            // Extract the teacher data from the result
-            var teacher = (teacherResult as OkObjectResult)?.Value as GetTeacherResponse;
-
-            if (teacher == null)
-            {
-                return new UnauthorizedObjectResult("Teacher not found.");
-            }
-            // Check if the course exists
-            var courseRepository = _unitOfWork.GetRepository<Course>();
-            var course = await courseRepository.GetAsync(c => c.CourseName == request.CourseName);
-            if (course == null)
-            {
-                return new NotFoundObjectResult("Course not found.");
-            }
-
-            // Check if the teacher is assigned to the course
-  
-
-            // Check if the teacher is the assigned user for the course
-            if (course.UserId != teacher.UserId)
-            {
-                return new BadRequestObjectResult("Teacher is not assigned to this course.");
-            }
-            string sanitizedCourseName = request.CourseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
-            string currentDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{request.WeekNumber}", "Lectures");
-
-            // Ensure the directory exists
-            Directory.CreateDirectory(currentDir);  // Creates the necessary directories if they don't exist
-
-            // Check if there are any files in the directory (if there is at least one file)
-            var existingFiles = Directory.GetFiles(currentDir);
-            if (existingFiles.Length > 0)
-            {
-                // Delete all files in the directory
-                foreach (var filePath in existingFiles)
+                return new ObjectResult(new
                 {
-                    System.IO.File.Delete(filePath);
+                    value = new { },
+                    message = $"Teacher with username '{username}' not found.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
+            }
+
+            // Handle ObjectResult (200)
+            if (teacherResult is ObjectResult result && result.StatusCode == 200)
+            {
+                var dynamicValue = result.Value as dynamic;
+                var teacher = dynamicValue?.value as GetTeacherResponse;
+
+                if (teacher == null)
+                {
+                    var resultType = result.Value?.GetType()?.FullName ?? "null";
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = $"Error extracting teacher information. Expected GetTeacherResponse in 'value' property, but got {resultType}.",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
+
+                // Check if the course exists
+                var courseRepository = _unitOfWork.GetRepository<Course>();
+                var course = await courseRepository.GetAsync(c => c.CourseName == request.CourseName);
+                if (course == null)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = $"Course '{request.CourseName}' not found.",
+                        declaredType = (object)null,
+                        statusCode = 404
+                    })
+                    { StatusCode = 404 };
+                }
+
+                // Check if the teacher is assigned to the course
+                if (course.UserId != teacher.UserId)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "Teacher is not assigned to this course.",
+                        declaredType = (object)null,
+                        statusCode = 403
+                    })
+                    { StatusCode = 403 };
+                }
+
+                try
+                {
+                    // Define the directory for lecture files
+                    string sanitizedCourseName = request.CourseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+                    string lectureDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{request.WeekNumber}", "Lectures");
+
+                    // Check if the directory exists
+                    if (!Directory.Exists(lectureDir))
+                    {
+                        return new ObjectResult(new
+                        {
+                            value = new { },
+                            message = $"No lecture directory found for {request.CourseName} - Week {request.WeekNumber}.",
+                            declaredType = (object)null,
+                            statusCode = 404
+                        })
+                        { StatusCode = 404 };
+                    }
+
+                    // Check if there are any files in the directory
+                    var existingFiles = Directory.GetFiles(lectureDir);
+                    if (existingFiles.Length == 0)
+                    {
+                        return new ObjectResult(new
+                        {
+                            value = new { },
+                            message = $"No lecture files found for {request.CourseName} - Week {request.WeekNumber}.",
+                            declaredType = (object)null,
+                            statusCode = 404
+                        })
+                        { StatusCode = 404 };
+                    }
+
+                    // Delete all files in the directory with retry logic
+                    int retries = 3;
+                    foreach (var filePath in existingFiles)
+                    {
+                        bool fileDeleted = false;
+                        for (int i = 0; i < retries && !fileDeleted; i++)
+                        {
+                            try
+                            {
+                                System.IO.File.Delete(filePath);
+                                fileDeleted = true;
+                            }
+                            catch (IOException ex)
+                            {
+                                if (i < retries - 1) await Task.Delay(100); // Wait before retrying
+                            }
+                        }
+
+                        if (!fileDeleted)
+                        {
+                            // Continue deleting other files
+                        }
+                    }
+
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "Lecture files deleted successfully.",
+                        declaredType = (object)null,
+                        statusCode = 200
+                    })
+                    { StatusCode = 200 };
+                }
+                catch (IOException ex)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = $"Error deleting lecture files: {ex.Message}",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
+                catch (Exception ex)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = $"Unexpected error while deleting lecture files: {ex.Message}",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
                 }
             }
-            return new OkObjectResult($"Lecture successfully deleted.");
 
+            // Handle other ObjectResult cases
+            return new ObjectResult(new
+            {
+                value = new { },
+                message = $"Unexpected ObjectResult from GetTeacherByUsername. StatusCode: {((ObjectResult)teacherResult)?.StatusCode ?? 500}, Value: {((ObjectResult)teacherResult)?.Value?.ToString() ?? "null"}.",
+                declaredType = (object)null,
+                statusCode = ((ObjectResult)teacherResult)?.StatusCode ?? 500
+            })
+            { StatusCode = ((ObjectResult)teacherResult)?.StatusCode ?? 500 };
         }
 
         public async Task<IActionResult> DeleteAsmnt(DeleteLectureRequest request)
@@ -599,68 +1177,204 @@ namespace eLearning.Application.Services
             // Check if the weekNumber is valid
             if (request.WeekNumber < 1 || request.WeekNumber > 16)
             {
-                return new BadRequestObjectResult("Week number must be between 1 and 16.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Week number must be between 1 and 16.",
+                    declaredType = (object)null,
+                    statusCode = 400
+                })
+                { StatusCode = 400 };
             }
-            var authorizationHeader = _httpContextAccessor.HttpContext.Request.Headers["Authorization"].ToString();
 
             var token = _authService.ExtractToken();
-            if (token == null)
+            if (string.IsNullOrEmpty(token))
             {
-                return new UnauthorizedObjectResult("Authorization token is missing or malformed.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Authorization token is missing or malformed.",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
             }
 
             var username = _authService.ExtractUsernameFromToken(token);
+            if (string.IsNullOrEmpty(username))
+            {
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Unable to extract username from token.",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
+            }
 
             // Retrieve the teacher by username
             var teacherResult = await _getUsersService.GetTeacherByUsername(username);
 
-            // Check if teacherResult is a valid response
+            // Handle NotFoundObjectResult (404)
             if (teacherResult is NotFoundObjectResult)
             {
-                return new UnauthorizedObjectResult("Teacher not found.");
-            }
-
-            // Extract the teacher data from the result
-            var teacher = (teacherResult as OkObjectResult)?.Value as GetTeacherResponse;
-
-            if (teacher == null)
-            {
-                return new UnauthorizedObjectResult("Teacher not found.");
-            }
-            // Check if the course exists
-            var courseRepository = _unitOfWork.GetRepository<Course>();
-            var course = await courseRepository.GetAsync(c => c.CourseName == request.CourseName);
-            if (course == null)
-            {
-                return new NotFoundObjectResult("Course not found.");
-            }
-
-            // Check if the teacher is assigned to the course
-
-
-            // Check if the teacher is the assigned user for the course
-            if (course.UserId != teacher.UserId)
-            {
-                return new BadRequestObjectResult("Teacher is not assigned to this course.");
-            }
-            string sanitizedCourseName = request.CourseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
-            string currentDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{request.WeekNumber}", "Assignment");
-
-            // Ensure the directory exists
-            Directory.CreateDirectory(currentDir);  // Creates the necessary directories if they don't exist
-
-            // Check if there are any files in the directory (if there is at least one file)
-            var existingFiles = Directory.GetFiles(currentDir);
-            if (existingFiles.Length > 0)
-            {
-                // Delete all files in the directory
-                foreach (var filePath in existingFiles)
+                return new ObjectResult(new
                 {
-                    System.IO.File.Delete(filePath);
+                    value = new { },
+                    message = $"Teacher with username '{username}' not found.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
+            }
+
+            // Handle ObjectResult (200)
+            if (teacherResult is ObjectResult result && result.StatusCode == 200)
+            {
+                var dynamicValue = result.Value as dynamic;
+                var teacher = dynamicValue?.value as GetTeacherResponse;
+
+                if (teacher == null)
+                {
+                    var resultType = result.Value?.GetType()?.FullName ?? "null";
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = $"Error extracting teacher information. Expected GetTeacherResponse in 'value' property, but got {resultType}.",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
+
+                // Check if the course exists
+                var courseRepository = _unitOfWork.GetRepository<Course>();
+                var course = await courseRepository.GetAsync(c => c.CourseName == request.CourseName);
+                if (course == null)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = $"Course '{request.CourseName}' not found.",
+                        declaredType = (object)null,
+                        statusCode = 404
+                    })
+                    { StatusCode = 404 };
+                }
+
+                // Check if the teacher is assigned to the course
+                if (course.UserId != teacher.UserId)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "Teacher is not assigned to this course.",
+                        declaredType = (object)null,
+                        statusCode = 403
+                    })
+                    { StatusCode = 403 };
+                }
+
+                try
+                {
+                    // Define the directory for assignment files
+                    string sanitizedCourseName = request.CourseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+                    string asmntDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{request.WeekNumber}", "Assignment");
+
+                    // Check if the directory exists
+                    if (!Directory.Exists(asmntDir))
+                    {
+                        return new ObjectResult(new
+                        {
+                            value = new { },
+                            message = $"No assignment directory found for {request.CourseName} - Week {request.WeekNumber}.",
+                            declaredType = (object)null,
+                            statusCode = 404
+                        })
+                        { StatusCode = 404 };
+                    }
+
+                    // Check if there are any files in the directory
+                    var existingFiles = Directory.GetFiles(asmntDir);
+                    if (existingFiles.Length == 0)
+                    {
+                        return new ObjectResult(new
+                        {
+                            value = new { },
+                            message = $"No assignment files found for {request.CourseName} - Week {request.WeekNumber}.",
+                            declaredType = (object)null,
+                            statusCode = 404
+                        })
+                        { StatusCode = 404 };
+                    }
+
+                    // Delete all files in the directory with retry logic
+                    int retries = 3;
+                    foreach (var filePath in existingFiles)
+                    {
+                        bool fileDeleted = false;
+                        for (int i = 0; i < retries && !fileDeleted; i++)
+                        {
+                            try
+                            {
+                                System.IO.File.Delete(filePath);
+                                fileDeleted = true;
+                            }
+                            catch (IOException ex)
+                            {
+                                if (i < retries - 1) await Task.Delay(100); // Wait before retrying
+                            }
+                        }
+
+                        if (!fileDeleted)
+                        {
+                            // Continue deleting other files
+                        }
+                    }
+
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "Assignment files deleted successfully.",
+                        declaredType = (object)null,
+                        statusCode = 200
+                    })
+                    { StatusCode = 200 };
+                }
+                catch (IOException ex)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = $"Error deleting assignment files: {ex.Message}",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
+                catch (Exception ex)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = $"Unexpected error while deleting assignment files: {ex.Message}",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
                 }
             }
-            return new OkObjectResult($"Assignment successfully deleted.");
 
+            // Handle other ObjectResult cases
+            return new ObjectResult(new
+            {
+                value = new { },
+                message = $"Unexpected ObjectResult from GetTeacherByUsername. StatusCode: {((ObjectResult)teacherResult)?.StatusCode ?? 500}, Value: {((ObjectResult)teacherResult)?.Value?.ToString() ?? "null"}.",
+                declaredType = (object)null,
+                statusCode = ((ObjectResult)teacherResult)?.StatusCode ?? 500
+            })
+            { StatusCode = ((ObjectResult)teacherResult)?.StatusCode ?? 500 };
         }
 
         public async Task<IActionResult> DeleteQuiz(DeleteLectureRequest request)
@@ -668,79 +1382,235 @@ namespace eLearning.Application.Services
             // Check if the weekNumber is valid
             if (request.WeekNumber < 1 || request.WeekNumber > 16)
             {
-                return new BadRequestObjectResult("Week number must be between 1 and 16.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Week number must be between 1 and 16.",
+                    declaredType = (object)null,
+                    statusCode = 400
+                })
+                { StatusCode = 400 };
             }
-            var authorizationHeader = _httpContextAccessor.HttpContext.Request.Headers["Authorization"].ToString();
 
             var token = _authService.ExtractToken();
-            if (token == null)
+            if (string.IsNullOrEmpty(token))
             {
-                return new UnauthorizedObjectResult("Authorization token is missing or malformed.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Authorization token is missing or malformed.",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
             }
 
             var username = _authService.ExtractUsernameFromToken(token);
+            if (string.IsNullOrEmpty(username))
+            {
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Unable to extract username from token.",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
+            }
 
             // Retrieve the teacher by username
             var teacherResult = await _getUsersService.GetTeacherByUsername(username);
 
-            // Check if teacherResult is a valid response
+            // Handle NotFoundObjectResult (404)
             if (teacherResult is NotFoundObjectResult)
             {
-                return new UnauthorizedObjectResult("Teacher not found.");
-            }
-
-            // Extract the teacher data from the result
-            var teacher = (teacherResult as OkObjectResult)?.Value as GetTeacherResponse;
-
-            if (teacher == null)
-            {
-                return new UnauthorizedObjectResult("Teacher not found.");
-            }
-            // Check if the course exists
-            var courseRepository = _unitOfWork.GetRepository<Course>();
-            var course = await courseRepository.GetAsync(c => c.CourseName == request.CourseName);
-            if (course == null)
-            {
-                return new NotFoundObjectResult("Course not found.");
-            }
-
-            // Check if the teacher is assigned to the course
-
-
-            // Check if the teacher is the assigned user for the course
-            if (course.UserId != teacher.UserId)
-            {
-                return new BadRequestObjectResult("Teacher is not assigned to this course.");
-            }
-            string sanitizedCourseName = request.CourseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
-            string currentDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{request.WeekNumber}", "Quiz");
-
-            // Ensure the directory exists
-            Directory.CreateDirectory(currentDir);  // Creates the necessary directories if they don't exist
-
-            // Check if there are any files in the directory (if there is at least one file)
-            var existingFiles = Directory.GetFiles(currentDir);
-            if (existingFiles.Length > 0)
-            {
-                // Delete all files in the directory
-                foreach (var filePath in existingFiles)
+                return new ObjectResult(new
                 {
-                    System.IO.File.Delete(filePath);
+                    value = new { },
+                    message = $"Teacher with username '{username}' not found.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
+            }
+
+            // Handle ObjectResult (200)
+            if (teacherResult is ObjectResult result && result.StatusCode == 200)
+            {
+                var dynamicValue = result.Value as dynamic;
+                var teacher = dynamicValue?.value as GetTeacherResponse;
+
+                if (teacher == null)
+                {
+                    var resultType = result.Value?.GetType()?.FullName ?? "null";
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = $"Error extracting teacher information. Expected GetTeacherResponse in 'value' property, but got {resultType}.",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
+
+                // Check if the course exists
+                var courseRepository = _unitOfWork.GetRepository<Course>();
+                var course = await courseRepository.GetAsync(c => c.CourseName == request.CourseName);
+                if (course == null)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = $"Course '{request.CourseName}' not found.",
+                        declaredType = (object)null,
+                        statusCode = 404
+                    })
+                    { StatusCode = 404 };
+                }
+
+                // Check if the teacher is assigned to the course
+                if (course.UserId != teacher.UserId)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "Teacher is not assigned to this course.",
+                        declaredType = (object)null,
+                        statusCode = 403
+                    })
+                    { StatusCode = 403 };
+                }
+
+                try
+                {
+                    // Define the directory for quiz files
+                    string sanitizedCourseName = request.CourseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
+                    string quizDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{request.WeekNumber}", "Quiz");
+
+                    // Check if the directory exists
+                    if (!Directory.Exists(quizDir))
+                    {
+                        return new ObjectResult(new
+                        {
+                            value = new { },
+                            message = $"No quiz directory found for {request.CourseName} - Week {request.WeekNumber}.",
+                            declaredType = (object)null,
+                            statusCode = 404
+                        })
+                        { StatusCode = 404 };
+                    }
+
+                    // Check if there are any files in the directory
+                    var existingFiles = Directory.GetFiles(quizDir);
+                    if (existingFiles.Length == 0)
+                    {
+                        return new ObjectResult(new
+                        {
+                            value = new { },
+                            message = $"No quiz files found for {request.CourseName} - Week {request.WeekNumber}.",
+                            declaredType = (object)null,
+                            statusCode = 404
+                        })
+                        { StatusCode = 404 };
+                    }
+
+                    // Delete all files in the directory with retry logic
+                    int retries = 3;
+                    foreach (var filePath in existingFiles)
+                    {
+                        bool fileDeleted = false;
+                        for (int i = 0; i < retries && !fileDeleted; i++)
+                        {
+                            try
+                            {
+                                System.IO.File.Delete(filePath);
+                                fileDeleted = true;
+                            }
+                            catch (IOException ex)
+                            {
+                                if (i < retries - 1) await Task.Delay(100); // Wait before retrying
+                            }
+                        }
+
+                        if (!fileDeleted)
+                        {
+                            // Continue deleting other files
+                        }
+                    }
+
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = "Quiz files deleted successfully.",
+                        declaredType = (object)null,
+                        statusCode = 200
+                    })
+                    { StatusCode = 200 };
+                }
+                catch (IOException ex)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = $"Error deleting quiz files: {ex.Message}",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
+                }
+                catch (Exception ex)
+                {
+                    return new ObjectResult(new
+                    {
+                        value = new { },
+                        message = $"Unexpected error while deleting quiz files: {ex.Message}",
+                        declaredType = (object)null,
+                        statusCode = 400
+                    })
+                    { StatusCode = 400 };
                 }
             }
-            return new OkObjectResult($"Quiz successfully deleted.");
 
+            // Handle other ObjectResult cases
+            return new ObjectResult(new
+            {
+                value = new { },
+                message = $"Unexpected ObjectResult from GetTeacherByUsername. StatusCode: {((ObjectResult)teacherResult)?.StatusCode ?? 500}, Value: {((ObjectResult)teacherResult)?.Value?.ToString() ?? "null"}.",
+                declaredType = (object)null,
+                statusCode = ((ObjectResult)teacherResult)?.StatusCode ?? 500
+            })
+            { StatusCode = ((ObjectResult)teacherResult)?.StatusCode ?? 500 };
         }
 
         public async Task<IActionResult> GetAllSubmittedAssignments(int courseId, int weekNumber)
         {
+            // Check if the weekNumber is valid
+            if (weekNumber < 1 || weekNumber > 16)
+            {
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Week number must be between 1 and 16.",
+                    declaredType = (object)null,
+                    statusCode = 400
+                })
+                { StatusCode = 400 };
+            }
+
             // Get the course to check if it exists
             var courseRepository = _unitOfWork.GetRepository<Course>();
             var course = await courseRepository.GetAsync(c => c.CourseId == courseId);
 
             if (course == null)
             {
-                return new NotFoundObjectResult("Course not found.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"Course with ID {courseId} not found.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
             // Get all students enrolled in the course using GetAllAsync
@@ -749,7 +1619,14 @@ namespace eLearning.Application.Services
 
             if (enrollments == null || !enrollments.Any())
             {
-                return new NotFoundObjectResult("No students are enrolled in this course.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"No students are enrolled in course '{course.CourseName}' (ID: {courseId}).",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
             List<string> studentAssignments = new List<string>();
@@ -769,7 +1646,7 @@ namespace eLearning.Application.Services
                     // Check if the directory exists
                     if (Directory.Exists(submitAssignmentDir))
                     {
-                        // List all files in the directory (if any)
+                        // List all files in the directory
                         var files = Directory.GetFiles(submitAssignmentDir);
 
                         // If files are found, add them to the list
@@ -777,7 +1654,10 @@ namespace eLearning.Application.Services
                         {
                             foreach (var file in files)
                             {
-                                studentAssignments.Add(file); // Add the file path to the list
+                                if (System.IO.File.Exists(file))
+                                {
+                                    studentAssignments.Add(file); // Add the file path to the list
+                                }
                             }
                         }
                     }
@@ -787,22 +1667,56 @@ namespace eLearning.Application.Services
             // If no assignments were found for any student, return a message
             if (studentAssignments.Count == 0)
             {
-                return new NotFoundObjectResult("No assignment files found for any student.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"No submitted assignment files found for course '{course.CourseName}' (ID: {courseId}) in Week {weekNumber}.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
             // Return all found assignment file paths
-            return new OkObjectResult(studentAssignments);
+            return new ObjectResult(new
+            {
+                value = new { assignmentFiles = studentAssignments },
+                message = $"Retrieved {studentAssignments.Count} submitted assignment file(s) for course '{course.CourseName}' (ID: {courseId}) in Week {weekNumber}.",
+                declaredType = (object)null,
+                statusCode = 200
+            })
+            { StatusCode = 200 };
         }
 
         public async Task<IActionResult> GetAllSubmittedQuiz(int courseId, int weekNumber)
         {
+            // Check if the weekNumber is valid
+            if (weekNumber < 1 || weekNumber > 16)
+            {
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Week number must be between 1 and 16.",
+                    declaredType = (object)null,
+                    statusCode = 400
+                })
+                { StatusCode = 400 };
+            }
+
             // Get the course to check if it exists
             var courseRepository = _unitOfWork.GetRepository<Course>();
             var course = await courseRepository.GetAsync(c => c.CourseId == courseId);
 
             if (course == null)
             {
-                return new NotFoundObjectResult("Course not found.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"Course with ID {courseId} not found.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
             // Get all students enrolled in the course using GetAllAsync
@@ -811,12 +1725,19 @@ namespace eLearning.Application.Services
 
             if (enrollments == null || !enrollments.Any())
             {
-                return new NotFoundObjectResult("No students are enrolled in this course.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"No students are enrolled in course '{course.CourseName}' (ID: {courseId}).",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
-            List<string> studentAssignments = new List<string>();
+            List<string> studentQuizzes = new List<string>();
 
-            // Iterate through each enrollment and find the student's assignment
+            // Iterate through each enrollment and find the student's quiz
             foreach (var enrollment in enrollments)
             {
                 var studentRepository = _unitOfWork.GetRepository<Student>();
@@ -826,34 +1747,51 @@ namespace eLearning.Application.Services
                 {
                     // Sanitize the course name for use in the directory path
                     string sanitizedCourseName = course.CourseName.Replace(" ", "_").Replace("/", "_").Replace("\\", "_");
-                    string submitAssignmentDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Submit Quiz", $"{student.UserId}");
+                    string submitQuizDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "Uploads", "Courses", sanitizedCourseName, $"Week{weekNumber}", "Submit Quiz", $"{student.UserId}");
 
                     // Check if the directory exists
-                    if (Directory.Exists(submitAssignmentDir))
+                    if (Directory.Exists(submitQuizDir))
                     {
-                        // List all files in the directory (if any)
-                        var files = Directory.GetFiles(submitAssignmentDir);
+                        // List all files in the directory
+                        var files = Directory.GetFiles(submitQuizDir);
 
                         // If files are found, add them to the list
                         if (files.Length > 0)
                         {
                             foreach (var file in files)
                             {
-                                studentAssignments.Add(file); // Add the file path to the list
+                                if (System.IO.File.Exists(file))
+                                {
+                                    studentQuizzes.Add(file); // Add the file path to the list
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // If no assignments were found for any student, return a message
-            if (studentAssignments.Count == 0)
+            // If no quizzes were found for any student, return a message
+            if (studentQuizzes.Count == 0)
             {
-                return new NotFoundObjectResult("No quiz files found for any student.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"No submitted quiz files found for course '{course.CourseName}' (ID: {courseId}) in Week {weekNumber}.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
-            // Return all found assignment file paths
-            return new OkObjectResult(studentAssignments);
+            // Return all found quiz file paths
+            return new ObjectResult(new
+            {
+                value = new { quizFiles = studentQuizzes },
+                message = $"Retrieved {studentQuizzes.Count} submitted quiz file(s) for course '{course.CourseName}' (ID: {courseId}) in Week {weekNumber}.",
+                declaredType = (object)null,
+                statusCode = 200
+            })
+            { StatusCode = 200 };
         }
 
 

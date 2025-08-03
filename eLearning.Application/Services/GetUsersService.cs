@@ -7,31 +7,30 @@ using eLearning.Application.Contracts;
 using eLearning.Application.DTOs.Responses;
 using eLearning.Application.DTOs.Requests;
 using eLearning.Domain.Entities;
+using eLearning.Domain.Enums;
 using eLearning.Domain.Interfaces.UnitOfWorkInterfaces;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Http;
-using System.Collections;
-using eLearning.Domain.Enums;
-using Microsoft.AspNetCore.Http.HttpResults;
-
 
 namespace eLearning.Application.Services
 {
-    public class GetUsersService :IGetUsersService
+    public class GetUsersService : IGetUsersService
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly IAuthService _authService;
-        public GetUsersService(IUnitOfWork unitOfWork , IHttpContextAccessor httpContextAccessor,IAuthService authService)
+
+        public GetUsersService(IUnitOfWork unitOfWork, IHttpContextAccessor httpContextAccessor, IAuthService authService)
         {
             _unitOfWork = unitOfWork;
-            _httpContextAccessor = httpContextAccessor; 
+            _httpContextAccessor = httpContextAccessor;
             _authService = authService;
         }
+
         public async Task<IActionResult> GetTeachers()
         {
-            var userRepository = _unitOfWork.GetRepository<User>(); 
+            var userRepository = _unitOfWork.GetRepository<User>();
             var teachers = await userRepository.Query()
                 .OfType<Teacher>()
                 .ToListAsync();
@@ -47,11 +46,18 @@ namespace eLearning.Application.Services
                 Role = t.Role,
                 CreatedAt = t.CreatedAt,
                 UpdatedAt = t.UpdatedAt
-            });
+            }).ToList();
 
-
-            return new OkObjectResult(teacherDtos);
+            return new ObjectResult(new
+            {
+                value = teacherDtos,
+                message = "Teachers retrieved successfully",
+                declaredType = (object)null,
+                statusCode = 200
+            })
+            { StatusCode = 200 };
         }
+
         public async Task<IActionResult> GetTeacherByUsername(string username)
         {
             var userRepository = _unitOfWork.GetRepository<User>();
@@ -61,7 +67,14 @@ namespace eLearning.Application.Services
                 .FirstOrDefaultAsync(t => t.Username == username);
 
             if (teacher == null)
-                return new NotFoundObjectResult($"Teacher with username '{username}' not found.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"Teacher with username '{username}' not found.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
 
             var dto = new GetTeacherResponse
             {
@@ -76,7 +89,14 @@ namespace eLearning.Application.Services
                 UpdatedAt = teacher.UpdatedAt
             };
 
-            return new OkObjectResult(dto);
+            return new ObjectResult(new
+            {
+                value = dto,
+                message = "Teacher details retrieved successfully",
+                declaredType = (object)null,
+                statusCode = 200
+            })
+            { StatusCode = 200 };
         }
 
         public async Task<IActionResult> GetAdmins()
@@ -97,11 +117,18 @@ namespace eLearning.Application.Services
                 Role = t.Role,
                 CreatedAt = t.CreatedAt,
                 UpdatedAt = t.UpdatedAt
-            });
+            }).ToList();
 
-
-            return new OkObjectResult(adminDtos);
+            return new ObjectResult(new
+            {
+                value = adminDtos,
+                message = "Admins retrieved successfully",
+                declaredType = (object)null,
+                statusCode = 200
+            })
+            { StatusCode = 200 };
         }
+
         public async Task<IActionResult> GetAdminByUsername(string username)
         {
             var userRepository = _unitOfWork.GetRepository<User>();
@@ -111,9 +138,16 @@ namespace eLearning.Application.Services
                 .FirstOrDefaultAsync(t => t.Username == username);
 
             if (admin == null)
-                return new NotFoundObjectResult($"Admin with username '{username}' not found.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"Admin with username '{username}' not found.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
 
-            var dto = new GetTeacherResponse
+            var dto = new GetAdminResponse
             {
                 UserId = admin.UserId,
                 Username = admin.Username,
@@ -126,18 +160,24 @@ namespace eLearning.Application.Services
                 UpdatedAt = admin.UpdatedAt
             };
 
-            return new OkObjectResult(dto);
+            return new ObjectResult(new
+            {
+                value = dto,
+                message = "Admin details retrieved successfully",
+                declaredType = (object)null,
+                statusCode = 200
+            })
+            { StatusCode = 200 };
         }
-
 
         public async Task<IActionResult> GetStudents()
         {
             var userRepository = _unitOfWork.GetRepository<User>();
-            var teachers = await userRepository.Query()
+            var students = await userRepository.Query()
                 .OfType<Student>()
                 .ToListAsync();
 
-            var teacherDtos = teachers.Select(t => new GetStudentResponse
+            var studentDtos = students.Select(t => new GetStudentResponse
             {
                 UserId = t.UserId,
                 Username = t.Username,
@@ -150,88 +190,119 @@ namespace eLearning.Application.Services
                 UpdatedAt = t.UpdatedAt,
                 Level = t.Level,
                 LeaderboardId = t.LeaderboardId
+            }).ToList();
 
-            });
-
-
-            return new OkObjectResult(teacherDtos);
+            return new ObjectResult(new
+            {
+                value = studentDtos,
+                message = "Students retrieved successfully",
+                declaredType = (object)null,
+                statusCode = 200
+            })
+            { StatusCode = 200 };
         }
+
         public async Task<IActionResult> GetStudentByUsername(string username)
         {
             var userRepository = _unitOfWork.GetRepository<User>();
 
-            var admin = await userRepository.Query()
+            var student = await userRepository.Query()
                 .OfType<Student>()
                 .FirstOrDefaultAsync(t => t.Username == username);
-            Console.WriteLine(admin);
 
-
-            if (admin == null) {
-                Console.WriteLine("hi from if");
-                return new NotFoundObjectResult($"Student with username '{username}' not found.");
+            if (student == null)
+            {
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"Student with username '{username}' not found.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
+
             var dto = new GetStudentResponse
             {
-                UserId = admin.UserId,
-                Username = admin.Username,
-                Email = admin.Email,
-                PhoneNo = admin.PhoneNo,
-                FirstName = admin.FirstName,
-                LastName = admin.LastName,
-                Role = admin.Role,
-                CreatedAt = admin.CreatedAt,
-                UpdatedAt = admin.UpdatedAt,
-                Level = admin.Level,
-                LeaderboardId = admin.LeaderboardId
+                UserId = student.UserId,
+                Username = student.Username,
+                Email = student.Email,
+                PhoneNo = student.PhoneNo,
+                FirstName = student.FirstName,
+                LastName = student.LastName,
+                Role = student.Role,
+                CreatedAt = student.CreatedAt,
+                UpdatedAt = student.UpdatedAt,
+                Level = student.Level,
+                LeaderboardId = student.LeaderboardId
             };
-            Console.WriteLine("hi b4 return");
-            return new OkObjectResult(dto);
+
+            return new ObjectResult(new
+            {
+                value = dto,
+                message = "Student details retrieved successfully",
+                declaredType = (object)null,
+                statusCode = 200
+            })
+            { StatusCode = 200 };
         }
+
+
         public async Task<IActionResult> GetUserDetails()
         {
-            
             var authorizationHeader = _httpContextAccessor.HttpContext.Request.Headers["Authorization"].ToString();
 
             var token = _authService.ExtractToken();
             if (token == null)
             {
-                return new UnauthorizedObjectResult("Authorization token is missing or malformed.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Authorization token is missing or malformed.",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
             }
 
             var username = _authService.ExtractUsernameFromToken(token);
-            Console.WriteLine(username);
             var role = _authService.ExtractRoleFromToken(token);
-            Console.WriteLine(role);
 
             IActionResult dto;
-            Console.WriteLine("hi");
+
             if (role == UserRole.Admin.ToString())
             {
-                 dto = await GetAdminByUsername(username);
+                dto = await GetAdminByUsername(username);
             }
             else if (role == UserRole.Teacher.ToString())
             {
-                 dto = await GetTeacherByUsername(username);
+                dto = await GetTeacherByUsername(username);
             }
             else
             {
-                Console.WriteLine("hi");
                 dto = await GetStudentByUsername(username);
-                Console.WriteLine(dto);
             }
-            if (dto == null)
+
+            if (dto is ObjectResult objectResult && objectResult.StatusCode == 404)
             {
-                return new NotFoundObjectResult($"Admin with username '{username}' not found.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"User with username '{username}' not found.",
+                    declaredType = (object)null,
+                    statusCode = 404
+                })
+                { StatusCode = 404 };
             }
 
-            return new OkObjectResult(dto);
-
-            
+            return new ObjectResult(new
+            {
+                value = ((ObjectResult)dto).Value,
+                message = "User details retrieved successfully",
+                declaredType = (object)null,
+                statusCode = 200
+            })
+            { StatusCode = 200 };
         }
-
-        
-       
-
-
     }
 }

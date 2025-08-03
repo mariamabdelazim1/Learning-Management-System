@@ -6,9 +6,7 @@ using eLearning.Domain.Interfaces.UnitOfWorkInterfaces;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System;
-using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace eLearning.Application.Services
@@ -24,23 +22,45 @@ namespace eLearning.Application.Services
 
         public async Task<IActionResult> GetLeaderboard()
         {
-            var leaderboardData = await _unitOfWork.GetDbContext().Set<LeaderboardStudent>()
-                .Where(ls => ls.LeaderboardId == 1) // Global leaderboard
-                .Join(
-                    _unitOfWork.GetDbContext().Set<Student>(),
-                    ls => ls.StudentId,
-                    s => s.UserId,
-                    (ls, s) => new { ls.Position, s.FirstName, s.LastName })
-                .OrderBy(x => x.Position)
-                .Select(x => new GetLeaderboardResponse
-                {
-                    FirstName = x.FirstName,
-                    LastName = x.LastName,
-                    Position = x.Position
-                })
-                .ToListAsync(); // This should now work with the using directive
+            try
+            {
+                // Get leaderboard data for global leaderboard (LeaderboardId == 1)
+                var leaderboardData = await _unitOfWork.GetDbContext().Set<LeaderboardStudent>()
+                    .Where(ls => ls.LeaderboardId == 1) // Global leaderboard
+                    .Join(
+                        _unitOfWork.GetDbContext().Set<Student>(),
+                        ls => ls.StudentId,
+                        s => s.UserId,
+                        (ls, s) => new { ls.Position, s.FirstName, s.LastName })
+                    .OrderBy(x => x.Position)
+                    .Select(x => new GetLeaderboardResponse
+                    {
+                        FirstName = x.FirstName,
+                        LastName = x.LastName,
+                        Position = x.Position
+                    })
+                    .ToListAsync();
 
-            return new OkObjectResult(leaderboardData);
+                return new ObjectResult(new
+                {
+                    value = leaderboardData,
+                    message = "Leaderboard data retrieved successfully.",
+                    declaredType = (object)null,
+                    statusCode = 200
+                })
+                { StatusCode = 200 };
+            }
+            catch (Exception ex)
+            {
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = $"Error retrieving leaderboard: {ex.Message}",
+                    declaredType = (object)null,
+                    statusCode = 400
+                })
+                { StatusCode = 400 };
+            }
         }
 
         public async Task<IActionResult> ResetLeaderboard()
@@ -66,13 +86,28 @@ namespace eLearning.Application.Services
 
                 // Commit the transaction
                 await transaction.CommitAsync();
-                return new OkObjectResult("Leaderboard has been reset successfully.");
+
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Leaderboard has been reset successfully.",
+                    declaredType = (object)null,
+                    statusCode = 200
+                })
+                { StatusCode = 200 };
             }
             catch (Exception ex)
             {
                 await transaction.RollbackAsync();
                 Console.WriteLine($"Error resetting leaderboard: {ex.Message}");
-                return new BadRequestObjectResult("Error resetting leaderboard.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Error resetting leaderboard.",
+                    declaredType = (object)null,
+                    statusCode = 400
+                })
+                { StatusCode = 400 };
             }
         }
     }

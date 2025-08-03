@@ -3,9 +3,6 @@ using eLearning.Domain.Interfaces.UnitOfWorkInterfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 using eLearning.Application.DTOs.Requests;
 using eLearning.Application.Contracts;
@@ -33,17 +30,39 @@ namespace eLearning.Application.Services
             var user = await userRepository.GetAsync(u => u.Username == request.Username);
 
             if (user == null)
-                return new UnauthorizedObjectResult("Invalid username or password");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Invalid username or password",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
 
             // Check if the password matches
             var passwordVerificationResult = _passwordHasher.VerifyHashedPassword(user, user.Password, request.Password);
 
             if (passwordVerificationResult != PasswordVerificationResult.Success)
-                return new UnauthorizedObjectResult("Invalid username or password");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Invalid username or password",
+                    declaredType = (object)null,
+                    statusCode = 401
+                })
+                { StatusCode = 401 };
 
             // Generate the JWT token
             var token = _authService.GenerateToken(user);
-            return new OkObjectResult(new { token });
+
+            return new ObjectResult(new
+            {
+                value = new { token },
+                message = "Login successful",
+                declaredType = (object)null,
+                statusCode = 200
+            })
+            { StatusCode = 200 };
         }
     }
 }

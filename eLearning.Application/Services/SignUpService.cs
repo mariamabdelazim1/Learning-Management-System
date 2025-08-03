@@ -6,9 +6,6 @@ using eLearning.Domain.Interfaces.UnitOfWorkInterfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace eLearning.Application.Services
@@ -28,10 +25,19 @@ namespace eLearning.Application.Services
         {
             var userRepository = _unitOfWork.GetRepository<User>();
 
+            // Check if username already exists
             var existingUser = await userRepository.GetAsync(u => u.Username == request.Username);
             if (existingUser != null)
-                return new ConflictObjectResult("Username is already taken.");
+                return new ObjectResult(new
+                {
+                    value = new { },
+                    message = "Username is already taken.",
+                    declaredType = (object)null,
+                    statusCode = 409
+                })
+                { StatusCode = 409 };
 
+            // Create user based on role
             User user = request.Role switch
             {
                 UserRole.Admin => new Admin(),
@@ -40,6 +46,7 @@ namespace eLearning.Application.Services
                 _ => new User()
             };
 
+            // Set user properties
             user.FirstName = request.FirstName;
             user.LastName = request.LastName;
             user.Username = request.Username;
@@ -48,11 +55,19 @@ namespace eLearning.Application.Services
             user.Role = request.Role;
             user.Password = _passwordHasher.HashPassword(user, request.Password);
 
+            // Add the user to the repository
             await userRepository.AddAsync(user);
             await _unitOfWork.SaveAsync();
 
-            return new OkObjectResult("User registered successfully!");
+            // Return success response
+            return new ObjectResult(new
+            {
+                value = new { },
+                message = "User registered successfully!",
+                declaredType = (object)null,
+                statusCode = 200
+            })
+            { StatusCode = 200 };
         }
-
     }
 }
